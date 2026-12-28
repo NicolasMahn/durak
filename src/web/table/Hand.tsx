@@ -17,10 +17,7 @@ interface Props {
 export function Hand({ hand, selected, fitting, onToggle }: Props) {
   return (
     <div className={styles.hand}>
-      <div
-        className={styles.cards}
-        style={{ '--gaps': Math.max(hand.length - 1, 1) } as CSSProperties}
-      >
+      <div className={styles.cards} style={{ '--count': hand.length || 1 } as CSSProperties}>
         {hand.map((card) => (
           <button
             key={card.id}

@@ -58,6 +58,14 @@ test('friends meet at a table by link, see its rules, and keep their seats after
   for (const player of [page, friend]) {
     await expect(dock(player)).toBeVisible();
     await expect(hand(player)).not.toHaveCount(0);
+    // Everybody holds about six cards most of the time, so those have to fit side by side, also
+    // where they only just do.
+    await player.setViewportSize({ width: 390, height: 844 });
+    const tops = await dock(player)
+      .getByRole('button', { name: /^(Kreuz|Karo|Pik|Herz) / })
+      .evaluateAll((cards) => cards.map((card) => card.getBoundingClientRect().top));
+    expect(tops.length).toBeGreaterThanOrEqual(6);
+    expect(new Set(tops).size).toBe(1);
   }
   await friend.reload();
   await expect(dock(friend)).toBeVisible();
@@ -101,7 +109,8 @@ test('the defender beats card by card, on the one they choose', async ({ page })
   // A trump goes on the card that the player taps.
   await select(page, 'Herz Dame');
   await page.getByRole('button', { name: 'Kreuz 8 von Ben, offen' }).click();
-  await expect(page.getByLabel('Herz Dame auf Kreuz 8')).toBeVisible();
+  // The table clears soon after the last card is beaten, so this looks at what stays.
+  await expect(page.getByText('Du hast alles geschlagen')).toBeVisible();
 });
 
 test('an attack can be passed on, or taken', async ({ page }) => {

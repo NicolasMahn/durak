@@ -5,11 +5,14 @@
 }
 
 .cards {
+  /* Overlapping cards share the room beside the last one. Cards with a gap each need their own. */
+  --overlapping: calc((100cqw - var(--card)) / max(var(--count) - 1, 1));
+  --apart: max(var(--card), 100cqw / var(--count));
+  --step: clamp(29px, min(var(--overlapping), var(--apart)) - 0.1px, var(--card) + 5px);
   min-height: calc(var(--card) * 1.42 + 14px);
-  --step: clamp(29px, calc((100cqw - var(--card)) / var(--gaps) - 0.1px), calc(var(--card) + 5px));
   /* Inline boxes instead of flex items, because only text can balance its lines. */
   padding-top: 14px;
-  padding-right: calc(var(--card) - var(--step));
+  padding-right: max(0px, var(--card) - var(--step));
   padding-bottom: calc(var(--card) * 1.42 - var(--row));
   font-size: 0;
   letter-spacing: 0;
