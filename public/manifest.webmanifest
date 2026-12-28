@@ -1,0 +1,12 @@
+{
+  "name": "Durak",
+  "short_name": "Durak",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#1d2a50",
+  "theme_color": "#151e3c",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

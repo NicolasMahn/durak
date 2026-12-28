@@ -1,0 +1,106 @@
+.seats {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  list-style: none;
+}
+
+.seat {
+  display: grid;
+  flex: 1 1 0;
+  justify-items: center;
+  gap: 3px;
+  min-width: 0;
+  max-width: 110px;
+}
+
+.avatar {
+  position: relative;
+  display: grid;
+  place-items: center;
+  /* Six players on a small phone still need room for the ring and the count. */
+  width: min(42px, calc(100% - 9px));
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--role);
+  color: var(--ink);
+  font-size: 18px;
+  font-weight: 750;
+  transition: box-shadow 0.2s;
+}
+
+.avatar[data-active='true'] {
+  box-shadow:
+    0 0 0 2px var(--felt),
+    0 0 0 4.5px var(--text);
+}
+
+.avatar[data-suspect='true'] {
+  box-shadow:
+    0 0 0 2px var(--felt),
+    0 0 0 4.5px var(--sly);
+}
+
+.avatar[data-away='true'] {
+  opacity: 0.5;
+}
+
+.cap {
+  position: absolute;
+  top: -13px;
+  left: -9px;
+  display: block;
+  height: 24px;
+  transform: rotate(-22deg);
+}
+
+.count {
+  position: absolute;
+  z-index: 1;
+  right: -9px;
+  bottom: -4px;
+  min-width: 21px;
+  padding: 2px 4px;
+  border-radius: 5px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: var(--shadow-card);
+  font-size: 13px;
+  font-weight: 750;
+  line-height: 1.15;
+  text-align: center;
+  animation: pop 0.25s ease-out;
+}
+
+.name {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  max-width: 100%;
+  margin-top: 3px;
+  color: var(--text-soft);
+  font-size: 13px;
+}
+
+.name > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.name > svg {
+  flex: none;
+  color: var(--role);
+}
+
+@keyframes pop {
+  40% {
+    transform: scale(1.25);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .count {
+    animation: none;
+  }
+}

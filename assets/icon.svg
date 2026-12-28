@@ -1,4 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#2563eb"/>
-  <text x="32" y="32" dy="0.35em" text-anchor="middle" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="32" font-weight="600" fill="#ffffff">D</text>
+  <rect width="64" height="64" rx="14" fill="#1d2a50"/>
+  <g transform="rotate(-14 32 40)">
+    <rect x="13" y="12" width="28" height="40" rx="4" fill="#1d5a50" stroke="#fffdf6" stroke-width="2.5"/>
+  </g>
+  <g transform="rotate(10 32 40)">
+    <rect x="22" y="11" width="29" height="41" rx="4" fill="#fffdf6"/>
+    <g transform="translate(23.700 18.500) scale(1.070)">
+      <path fill="#c5281c" d="M12 18H5c0-3.200.200-5.200-.700-6.200-.700-.800-1.600-.200-2 1.400C.900 7.800 3.500 3.900 7.500 4.200 10 4.400 11.500 6.300 12 9z"/>
+      <path fill="#1d2a50" d="M12 18h7c0-3.200-.200-5.200.700-6.200.700-.800 1.600-.200 2 1.400C23.100 7.800 20.500 3.900 16.500 4.200 14 4.400 12.500 6.300 12 9z"/>
+      <rect x="4" y="17" width="16" height="3.600" rx="1.800" fill="#f2bb3b"/>
+      <circle cx="2.300" cy="14.800" r="1.900" fill="#f2bb3b"/>
+      <circle cx="21.700" cy="14.800" r="1.900" fill="#f2bb3b"/>
+    </g>
+  </g>
 </svg>

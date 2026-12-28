@@ -1,0 +1,84 @@
+import type { TableOptions } from '../src/game/options';
+import { play } from '../src/game/engine';
+import { id, ids, table } from '../src/game/tests/testing';
+import type { Action, Game } from '../src/game/types';
+import { newRoomState } from '../src/server/room';
+import { RoomStore } from '../src/server/store';
+
+const NAMES = ['Nicolas', 'Erna', 'Ben', 'Otto', 'Cleo', 'Hilde'];
+
+/** Each browser gets its own tables, because the tests play on them. The code starts with it. */
+export const BROWSERS = { chromium: 'C', webkit: 'W' } as const;
+
+export const TABLES = {
+  attack: 'BBBB',
+  defence: 'DDDD',
+  passing: 'FFFF',
+  wrongCard: 'GGGG',
+  suspicion: 'HHHH',
+  tricks: 'JJJJ',
+  lastCard: 'KKKK',
+  clock: 'LLLL',
+} as const;
+
+const attack = (cards: string): Action => ({ type: 'attack', cards: ids(cards) });
+const beat = (card: string, target: string): Action => ({
+  type: 'beat',
+  card: id(card),
+  target: id(target),
+});
+
+const sly: Partial<TableOptions> = { cheating: 'anything' };
+
+/** Seat 0 is the person in the browser, the others are bots. */
+const GAMES: Record<keyof typeof TABLES, () => Game> = {
+  attack: () => table({ hands: ['7c 7d 9s Qh', '8s 8h Jc Kd', '6s 6d 10s'], stock: 12 }),
+  defence: () =>
+    play(
+      table({ hands: ['9c 10d Qh 6s', 'Kc Kd', '8c 8d Js'], attacker: 2, stock: 12 }),
+      2,
+      attack('8c 8d'),
+    ),
+  passing: () =>
+    play(
+      table({ hands: ['8h 6s 7d', 'Kc Kd Ks', '8c Js'], attacker: 2, stock: 12 }),
+      2,
+      attack('8c'),
+    ),
+  wrongCard: () =>
+    play(
+      table({ hands: ['6s 7d Kd', 'Kc Qd', '8c Js'], attacker: 2, stock: 12, options: sly }),
+      2,
+      attack('8c'),
+    ),
+  suspicion: () => {
+    // Only two players, so no bot can be faster than the test.
+    const start = table({ hands: ['8c 10s Kd', '7d Qd'], stock: 12, options: sly });
+    return play(play(start, 0, attack('8c')), 1, beat('7d', '8c'));
+  },
+  tricks: () => table({ hands: ['8c 10s 6h', '7d Qd', 'Js 9s'], stock: 12, options: sly }),
+  lastCard: () => table({ hands: ['8c', '7d Qd'] }),
+  clock: () => table({ hands: ['8c 10s', '7d Qd'], options: { clock: 15 } }),
+};
+
+/** Saves a table the way the server does. The person's token is the table's code. */
+export function saveTable(directory: string, code: string, game: Game): void {
+  const { options } = game;
+  new RoomStore(directory).save({
+    ...newRoomState(code, options),
+    game,
+    seats: game.round.hands.map((_, seat) =>
+      seat === 0
+        ? { kind: 'human', name: NAMES[0] ?? '', token: code, standIn: false }
+        : { kind: 'bot', name: NAMES[seat] ?? 'Bot' },
+    ),
+  });
+}
+
+export function prepareTables(directory: string): void {
+  for (const prefix of Object.values(BROWSERS)) {
+    for (const [name, code] of Object.entries(TABLES)) {
+      saveTable(directory, prefix + code, GAMES[name as keyof typeof TABLES]());
+    }
+  }
+}
