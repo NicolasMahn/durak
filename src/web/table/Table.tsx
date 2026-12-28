@@ -4,7 +4,7 @@ import type { Card } from '../../game/cards';
 import type { Seat } from '../../game/options';
 import { dueSeats, openCards, playWith } from '../../game/rules';
 import type { Action, PlayerView } from '../../game/types';
-import type { ClientMessage, RoomView, ServerMessage } from '../../shared/protocol';
+import type { PlayerMessage, Refusal, RoomView } from '../../shared/protocol';
 import { BotLevelChoice } from '../ui/BotLevelChoice';
 import { Button } from '../ui/Button';
 import { Sheet } from '../ui/Sheet';
@@ -37,9 +37,9 @@ import { Verdict } from './Verdict';
 interface Props {
   room: RoomView;
   game: PlayerView;
-  refusal: Extract<ServerMessage, { type: 'refused' }>['reason'] | null;
+  refusal: Refusal | null;
   isWaiting: boolean;
-  send: (message: ClientMessage) => void;
+  send: (message: PlayerMessage) => void;
   onLeave: () => void;
 }
 
@@ -74,7 +74,9 @@ export function Table({ room, game, refusal, isWaiting, send, onLeave }: Props) 
 
   const act = (action: Action) => {
     if (!bout) return;
-    send({ type: 'play', bout: bout.number, action });
+    const isOpening = action.type === 'attack' && plays.length === 0;
+    const { isCheat } = optionFor(game, action);
+    send({ type: 'play', round: game.round, bout: bout.number, isOpening, isCheat, action });
     setChosen(NOTHING);
     setSuspicion(null);
     setSheet(null);
@@ -101,18 +103,22 @@ export function Table({ room, game, refusal, isWaiting, send, onLeave }: Props) 
   const felt = useRef<HTMLDivElement>(null);
   /** A selected card brings the others that are selected with it. */
   const carriedWith = (card: Card) => (chosen.has(card.id) ? selected : [card]);
-  const { held, gripOn } = useCardDrag(felt, (card, onto) => {
-    const cards = carriedWith(card);
-    const option = dropOption(game, cards, onto);
-    if (option.fault === null && !isWaiting) {
-      act(option.action);
-      return true;
-    }
-    // Selected, the card gets the hint to explain what is wrong.
-    setSuspicion(null);
-    setChosen(new Set(cards.map(({ id }) => id)));
-    return false;
-  });
+  const { held, gripOn } = useCardDrag(
+    felt,
+    (card, onto) => {
+      const cards = carriedWith(card);
+      const option = dropOption(game, cards, onto);
+      if (option.fault === null && !isWaiting) {
+        act(option.action);
+        return true;
+      }
+      // Selected, the card gets the hint to explain what is wrong.
+      setSuspicion(null);
+      setChosen(new Set(cards.map(({ id }) => id)));
+      return false;
+    },
+    isWaiting,
+  );
   const drop =
     held?.isOnTable && !isWaiting ? dropOption(game, carriedWith(held.card), held.onto) : null;
   const target = targetOf(drop ?? (isAttacked && single && !held ? beat : null));

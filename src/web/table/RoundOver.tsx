@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { Cheat, PlayerView } from '../../game/types';
-import type { ClientMessage, RoomView } from '../../shared/protocol';
+import type { PlayerMessage, RoomView } from '../../shared/protocol';
 import { Button } from '../ui/Button';
 import { Sheet } from '../ui/Sheet';
 import { CardChip, CardChips } from './CardFace';
@@ -12,7 +12,7 @@ import { Tally } from './Tally';
 interface Props {
   room: RoomView;
   game: PlayerView;
-  send: (message: ClientMessage) => void;
+  send: (message: PlayerMessage) => void;
   onLeave: () => void;
 }
 

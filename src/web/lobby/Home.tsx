@@ -39,10 +39,11 @@ export function Home({ onSeated }: Props) {
 
   const open = async () => {
     setBusy(true);
-    const seat = await openTable(name.trim(), options);
+    const token = crypto.randomUUID();
+    const table = await openTable(name.trim(), token, options);
     setBusy(false);
-    setFailed(!seat);
-    if (seat) onSeated(seat.code, seat.token, name.trim());
+    setFailed(typeof table === 'string');
+    if (typeof table !== 'string') onSeated(table.code, token, name.trim());
   };
 
   return (

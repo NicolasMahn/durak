@@ -1,6 +1,6 @@
 import { Share2 } from 'lucide-react';
 import { useState } from 'react';
-import type { ClientMessage, RoomView } from '../../shared/protocol';
+import type { PlayerMessage, RoomView } from '../../shared/protocol';
 import { BotLevelChoice } from '../ui/BotLevelChoice';
 import { Button } from '../ui/Button';
 import styles from './lobby.module.css';
@@ -8,7 +8,7 @@ import { cheatingNote, rulesSummary } from './optionTexts';
 
 interface Props {
   room: RoomView;
-  send: (message: ClientMessage) => void;
+  send: (message: PlayerMessage) => void;
   onLeave: () => void;
 }
 

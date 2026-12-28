@@ -10,9 +10,11 @@ import {
   type TableOptions,
 } from '../game/options';
 import type { Action } from '../game/types';
-import type { ClientMessage } from '../shared/protocol';
+import type { ClientRequest } from '../shared/protocol';
 
 export const nameSchema = z.string().trim().min(1).max(16);
+/** The browser makes it up, so it can ask for the same seat again if the answer got lost. */
+export const tokenSchema = z.uuid();
 
 export const optionsSchema = z
   .object({
@@ -43,13 +45,26 @@ const actionSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('peek'), at: seat }),
 ]) satisfies z.ZodType<Action>;
 
-export const clientMessageSchema = z.discriminatedUnion('type', [
+const messageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('hello'), token: z.string().max(64) }),
+  z.object({ type: z.literal('ping') }),
   z.object({ type: z.literal('sit'), seat }),
   z.object({ type: z.literal('start') }),
-  z.object({ type: z.literal('play'), bout: z.number().int(), action: actionSchema }),
+  z.object({
+    type: z.literal('play'),
+    round: z.number().int(),
+    bout: z.number().int(),
+    isOpening: z.boolean(),
+    isCheat: z.boolean(),
+    action: actionSchema,
+  }),
   z.object({ type: z.literal('ready') }),
   z.object({ type: z.literal('standIn'), seat }),
   z.object({ type: z.literal('botLevel'), level: z.enum(BOT_LEVELS) }),
   z.object({ type: z.literal('leave') }),
-]) satisfies z.ZodType<ClientMessage>;
+]);
+
+export const requestSchema = z.object({
+  id: z.uuid(),
+  message: messageSchema,
+}) satisfies z.ZodType<ClientRequest>;
