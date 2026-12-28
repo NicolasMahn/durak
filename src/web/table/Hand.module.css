@@ -49,6 +49,11 @@
   box-shadow: var(--shadow-raised);
 }
 
+.slot[aria-pressed='true'] .travel > * {
+  outline: 2.5px solid var(--brass);
+  outline-offset: -1px;
+}
+
 .slot[data-held='fair'] .travel > * {
   outline: 3px solid var(--brass);
 }
@@ -78,11 +83,6 @@
 
 .slot[aria-pressed='true'] .lift {
   transform: translateY(-13px);
-}
-
-.slot[aria-pressed='true']:not([data-held]) .travel > * {
-  outline: 2.5px solid var(--brass);
-  outline-offset: -1px;
 }
 
 .slot:focus-visible {

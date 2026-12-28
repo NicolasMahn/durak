@@ -90,7 +90,7 @@ export function hurriedAction(view: PlayerView): Action | null {
   const { bout, seat } = view;
   if (!bout || !dueSeats(view).includes(seat)) return null;
   if (bout.plays.length === 0) {
-    const [smallest] = cheapestFirst(view.hand, worthTo(HABITS.normal, view));
+    const [smallest] = cheapestFirst(view.hand, worthTo(HABITS.hard, view));
     return smallest ? { type: 'attack', cards: [smallest.id] } : null;
   }
   return seat === bout.defender && !bout.isTaking ? { type: 'take' } : pass(view);

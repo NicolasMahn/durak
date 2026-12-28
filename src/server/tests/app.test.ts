@@ -263,11 +263,11 @@ interface ClockedTable {
 }
 
 test('when the time is up, the smallest card is played, and the next person gets their own time', () => {
-  withClock(['8c 8d 7s Kd', '9c Qd', '9s Jc'], ({ wait, now }) => {
+  withClock(['Kd Ks 6h', '9c Qd', '9s Jc'], ({ wait, now }) => {
     wait(14_000);
     assert.deepEqual(now().cards, []);
     wait(1000);
-    assert.deepEqual(now(), { cards: ids('7s'), isTaking: false, msLeft: 15_000 });
+    assert.deepEqual(now(), { cards: ids('Kd'), isTaking: false, msLeft: 15_000 });
     wait(15_000);
     assert.equal(now().isTaking, true);
   });
@@ -285,6 +285,19 @@ test('once the attacker is done, the others get the whole time to throw somethin
     },
     attack,
     beat,
+  );
+});
+
+test('nobody gets more time because somebody else is done sooner', () => {
+  withClock(
+    ['8c 7s', '9c Qd Kd', '9s Jc'],
+    ({ wait, play, now }) => {
+      wait(14_000);
+      play('Anna', { type: 'done', seen: 1 });
+      assert.equal(now().msLeft, 1000);
+    },
+    { type: 'attack', cards: ids('8c') },
+    { type: 'take' },
   );
 });
 

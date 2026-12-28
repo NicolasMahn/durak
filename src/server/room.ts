@@ -79,7 +79,7 @@ export class Room {
   readonly #connections = new Map<string, Set<Send>>();
   /** What happens on its own next. */
   #next: { step: Step; timer: NodeJS.Timeout } | null = null;
-  #clock: { moment: string; endsAt: number; timer: NodeJS.Timeout } | null = null;
+  #clock: { moment: string; people: Seat[]; endsAt: number; timer: NodeJS.Timeout } | null = null;
   #isClosed = false;
 
   constructor(state: RoomState, options: RoomOptions) {
@@ -354,7 +354,7 @@ export class Room {
     return null;
   }
 
-  /** Starts the clock again whenever the people at the table have something new to think about. */
+  /** Starts the clock again when the table changed, or when it is somebody's turn who only waited. */
   #wind(): void {
     const { game, options } = this.#state;
     const bout = game?.round.bout;
@@ -363,23 +363,16 @@ export class Room {
       this.#stopClock();
       return;
     }
-    const { attacker, attackerIsDone, isTaking, plays } = bout;
-    const moment = [
-      game?.round.number,
-      bout.number,
-      attacker,
-      attackerIsDone,
-      plays.length,
-      isTaking,
-    ].join('/');
-    if (this.#clock?.moment === moment) return;
+    const moment = [game?.round.number, bout.number, bout.plays.length, bout.isTaking].join('/');
+    const isNew = people.some((seat) => !this.#clock?.people.includes(seat));
+    if (this.#clock?.moment === moment && !isNew) return;
     this.#stopClock();
     const ms = options.clock * 1000;
     const timer = this.#after(ms, () => {
       this.#clock = null;
       this.#hurry();
     });
-    this.#clock = { moment, endsAt: Date.now() + ms, timer };
+    this.#clock = { moment, people, endsAt: Date.now() + ms, timer };
   }
 
   #hurry(): void {
