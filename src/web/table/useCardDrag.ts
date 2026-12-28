@@ -1,4 +1,11 @@
-import { useRef, useState, type HTMLAttributes, type PointerEvent, type RefObject } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type HTMLAttributes,
+  type PointerEvent,
+  type RefObject,
+} from 'react';
 import type { Card } from '../../game/cards';
 
 /** Where a card is held: over the table or not, and over which open card. */
@@ -24,36 +31,36 @@ interface Grip {
 const TAP_TOLERANCE = 8;
 /** A finger hides what it points at, so close to a card is good enough. */
 const REACH = 24;
-/** A dropped card waits this long where it is for the server to agree. */
-const ANSWER_MS = 1200;
 
 /**
- * Lets cards be dragged onto the table. `drop` plays the card and says whether it could. A card
- * that could not be played slides back into the hand.
+ * Lets cards be dragged onto the table. `drop` plays the card and says whether it could. The card
+ * stays where it was dropped while the server decides, and slides back if it was not played.
  */
 export function useCardDrag(
   table: RefObject<HTMLElement | null>,
   drop: (card: Card, onto: number | null) => boolean,
+  isWaiting: boolean,
 ): { held: Held | null; gripOn: (card: Card) => HTMLAttributes<HTMLElement> } {
   const [held, setHeld] = useState<Held | null>(null);
   const grip = useRef<Grip | null>(null);
 
-  const putBack = (node: HTMLElement, delay: number) => {
-    window.setTimeout(() => {
-      if (grip.current?.node === node) return;
-      const from = node.style.translate;
-      node.style.translate = '';
-      if (!from || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-      node.animate({ translate: [from, '0px 0px'] }, { duration: 180, easing: 'ease-out' });
-    }, delay);
-  };
+  const dropped = useRef<HTMLElement | null>(null);
 
-  const letGo = (delay: number) => {
+  useEffect(() => {
+    const node = dropped.current;
+    if (isWaiting || !node) return;
+    dropped.current = null;
+    // Somebody impatient may already hold it again.
+    if (grip.current?.node !== node) putBack(node);
+  }, [isWaiting]);
+
+  const letGo = (isPlayed: boolean) => {
     const node = grip.current?.node;
     setHeld(null);
     // The click that ends a drag comes right after this and still has to see the grip.
     window.setTimeout(() => (grip.current = null));
-    if (node) putBack(node, delay);
+    if (isPlayed) dropped.current = node ?? null;
+    else if (node) putBack(node);
   };
 
   const gripOn = (card: Card): HTMLAttributes<HTMLElement> => ({
@@ -80,11 +87,10 @@ export function useCardDrag(
     onPointerUp: ({ clientX, clientY, isPrimary }) => {
       if (!isPrimary) return;
       const { isOnTable, onto } = spotAt(table.current, clientX, clientY);
-      const isPlayed = grip.current?.hasMoved && isOnTable && drop(card, onto);
-      letGo(isPlayed ? ANSWER_MS : 0);
+      letGo(grip.current?.hasMoved === true && isOnTable && drop(card, onto));
     },
     onPointerCancel: ({ isPrimary }) => {
-      if (isPrimary) letGo(0);
+      if (isPrimary) letGo(false);
     },
     onClickCapture: (event) => {
       if (grip.current?.hasMoved) event.stopPropagation();
@@ -92,6 +98,13 @@ export function useCardDrag(
   });
 
   return { held, gripOn };
+}
+
+function putBack(node: HTMLElement): void {
+  const from = node.style.translate;
+  node.style.translate = '';
+  if (!from || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  node.animate({ translate: [from, '0px 0px'] }, { duration: 180, easing: 'ease-out' });
 }
 
 function spotAt(table: HTMLElement | null, x: number, y: number): Spot {

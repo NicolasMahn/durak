@@ -5,10 +5,10 @@ import websocket from '@fastify/websocket';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { RuleError } from '../game/engine';
-import { CLOSE_UNKNOWN, ROOM_CODE, type ServerMessage } from '../shared/protocol';
+import { CLOSE_UNKNOWN, ROOM_CODE, type Refusal, type ServerMessage } from '../shared/protocol';
 import { RoomError } from './room';
 import { Rooms } from './rooms';
-import { clientMessageSchema, nameSchema, optionsSchema } from './schemas';
+import { nameSchema, optionsSchema, requestSchema, tokenSchema } from './schemas';
 import { RoomStore } from './store';
 
 export interface AppOptions {
@@ -16,15 +16,17 @@ export interface AppOptions {
   webDirectory: string;
   /** How long bots think. Cards that are done with stay on the table almost as long. */
   botDelayMs: number;
+  /** How long somebody may be without a connection before the others hear of it. */
+  awayAfterMs: number;
   logger?: boolean;
 }
 
-const HEARTBEAT_MS = 25_000;
+const HEARTBEAT_MS = 10_000;
 const CLEANUP_MS = 60 * 60 * 1000;
 const MAX_MESSAGE_BYTES = 16 * 1024;
 
-const createBody = z.object({ name: nameSchema, options: optionsSchema });
-const joinBody = z.object({ name: nameSchema });
+const createBody = z.object({ name: nameSchema, token: tokenSchema, options: optionsSchema });
+const joinBody = z.object({ name: nameSchema, token: tokenSchema });
 const roomParams = z.object({ code: z.string().toUpperCase().regex(ROOM_CODE) });
 
 export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
@@ -34,7 +36,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     trustProxy: true,
     bodyLimit: MAX_MESSAGE_BYTES,
   });
-  const rooms = new Rooms(new RoomStore(options.dataDirectory), options.botDelayMs);
+  const rooms = new Rooms(new RoomStore(options.dataDirectory), options);
   const cleanup = setInterval(() => rooms.removeIdle(), CLEANUP_MS);
   app.addHook('onClose', () => {
     clearInterval(cleanup);
@@ -65,7 +67,8 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       if (!body.success) return reply.code(400).send();
       const created = rooms.create(body.data.options);
       if (!created) return reply.code(503).send();
-      return reply.code(201).send({ code: created.code, token: created.room.join(body.data.name) });
+      created.room.join(body.data.name, body.data.token);
+      return reply.code(201).send({ code: created.code });
     },
   );
 
@@ -85,7 +88,8 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     if (!room) return reply.code(404).send();
     if (!body.success) return reply.code(400).send();
     try {
-      return await reply.code(201).send({ token: room.join(body.data.name) });
+      room.join(body.data.name, body.data.token);
+      return await reply.code(201).send({});
     } catch (error) {
       if (error instanceof RoomError) return reply.code(409).send();
       throw error;
@@ -112,20 +116,24 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     });
 
     socket.on('message', (data: Buffer) => {
-      const message = parseMessage(data);
-      if (!message) return socket.close(1008);
+      const request = parseRequest(data);
+      if (!request) return socket.close(1008);
+      const { id, message } = request;
+      const answer = (refusal: Refusal | null) => send({ type: 'answer', id, refusal });
       if (message.type === 'hello') {
         const disconnect = player ? null : room?.connect(message.token, send);
         if (!disconnect) return socket.close(CLOSE_UNKNOWN);
         player = { token: message.token, disconnect };
-        return;
+        return answer(null);
       }
       if (!room || !player) return socket.close(CLOSE_UNKNOWN);
+      if (message.type === 'ping') return answer(null);
       try {
-        room.handle(player.token, message);
+        room.handle(player.token, id, message);
+        answer(null);
       } catch (error) {
         if (!(error instanceof RuleError || error instanceof RoomError)) throw error;
-        send({ type: 'refused', reason: error.fault });
+        answer(error.fault);
       }
     });
   });
@@ -153,9 +161,9 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   return app;
 }
 
-function parseMessage(data: Buffer) {
+function parseRequest(data: Buffer) {
   try {
-    return clientMessageSchema.parse(JSON.parse(data.toString()));
+    return requestSchema.parse(JSON.parse(data.toString()));
   } catch {
     return null;
   }

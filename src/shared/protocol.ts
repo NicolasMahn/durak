@@ -5,9 +5,19 @@ import type { Action, PlayerView } from '../game/types';
 
 export const ROOM_CODE = /^[BCDFGHJKLMNPQRSTVWXZ]{5}$/;
 
+/**
+ * Every request gets one answer. Without it the connection is dead, and the browser sends the same
+ * request again on a new one. The `id` keeps it from counting twice.
+ */
+export interface ClientRequest {
+  id: string;
+  message: ClientMessage;
+}
+
 /** A connection says `hello` first. Everything after that comes from the player it named. */
-export type ClientMessage =
-  | { type: 'hello'; token: string }
+export type ClientMessage = { type: 'hello'; token: string } | { type: 'ping' } | PlayerMessage;
+
+export type PlayerMessage =
   | { type: 'sit'; seat: Seat }
   | { type: 'start' }
   /** `bout` is the attack the player was looking at. A move never counts for a later one. */
@@ -20,8 +30,10 @@ export type ClientMessage =
 export type RoomFault =
   'roomFull' | 'seatTaken' | 'gameRunning' | 'gameNotRunning' | 'playerIsHere';
 
+export type Refusal = Fault | RoomFault;
+
 export type ServerMessage =
-  { type: 'room'; room: RoomView } | { type: 'refused'; reason: Fault | RoomFault };
+  { type: 'room'; room: RoomView } | { type: 'answer'; id: string; refusal: Refusal | null };
 
 export interface SeatView {
   name: string;

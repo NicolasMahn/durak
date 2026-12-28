@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -15,6 +16,7 @@ import { publicView } from '../../game/view';
 import {
   CLOSE_UNKNOWN,
   type ClientMessage,
+  type Refusal,
   type RoomView,
   type ServerMessage,
 } from '../../shared/protocol';
@@ -30,7 +32,12 @@ async function start(botDelayMs = 0) {
   mkdirSync(webDirectory, { recursive: true });
   writeFileSync(join(webDirectory, 'index.html'), 'the page');
   writeFileSync(join(webDirectory, 'icon.svg'), 'the icon');
-  app = await buildApp({ dataDirectory: join(directory, 'rooms'), webDirectory, botDelayMs });
+  app = await buildApp({
+    dataDirectory: join(directory, 'rooms'),
+    webDirectory,
+    botDelayMs,
+    awayAfterMs: 0,
+  });
   address = await app.listen({ host: '127.0.0.1', port: 0 });
 }
 
@@ -57,7 +64,8 @@ async function post<T>(path: string, body: unknown): Promise<{ status: number; b
 class Client {
   readonly socket: WebSocket;
   room: RoomView | null = null;
-  refusals: string[] = [];
+  /** What the server said to each request, in order. */
+  answers: (Refusal | null)[] = [];
   onRoom: (room: RoomView) => void = () => {};
   #waiting: { until: () => boolean; resolve: () => void }[] = [];
 
@@ -67,7 +75,7 @@ class Client {
     this.socket.on('message', (data: Buffer) => {
       const message = JSON.parse(data.toString()) as ServerMessage;
       if (message.type === 'room') this.room = message.room;
-      else this.refusals.push(message.reason);
+      else this.answers.push(message.refusal);
       if (this.room && message.type === 'room') this.onRoom(this.room);
       this.#waiting = this.#waiting.filter(({ until, resolve }) => {
         if (!until()) return true;
@@ -84,8 +92,12 @@ class Client {
     return due !== undefined && due === seat && others.length === 0;
   }
 
-  send(message: ClientMessage) {
-    this.socket.send(JSON.stringify(message));
+  get refusals(): (Refusal | null)[] {
+    return this.answers.filter((refusal) => refusal !== null);
+  }
+
+  send(message: ClientMessage, id = randomUUID()) {
+    this.socket.send(JSON.stringify({ id, message }));
   }
 
   play(action: Action) {
@@ -116,14 +128,14 @@ class Client {
 
 async function open(options: Partial<TableOptions>, ...names: string[]) {
   const [host = 'Anna', ...guests] = names;
-  const { body } = await post<{ code: string; token: string }>('/api/rooms', {
+  const tokens = names.map(() => randomUUID());
+  const { body } = await post<{ code: string }>('/api/rooms', {
     name: host,
+    token: tokens[0],
     options: { ...DEFAULT_OPTIONS, ...options },
   });
-  const tokens = [body.token];
-  for (const name of guests) {
-    const joined = await post<{ token: string }>(`/api/rooms/${body.code}/players`, { name });
-    tokens.push(joined.body.token);
+  for (const [index, name] of guests.entries()) {
+    await post(`/api/rooms/${body.code}/players`, { name, token: tokens[index + 1] });
   }
   const clients = tokens.map((token) => new Client(body.code, token));
   await Promise.all(clients.map((client) => client.when(({ room }) => room !== null)));
@@ -194,11 +206,17 @@ test('whoever leaves a running game is replaced by a bot, and a newcomer can tak
   const { code, clients } = await open({ players: 3 }, 'Anna', 'Ben', 'Cleo');
   const [anna, ben] = clients;
   assert.ok(anna && ben);
-  assert.equal((await post(`/api/rooms/${code}/players`, { name: 'Dora' })).status, 409);
+  assert.equal(
+    (await post(`/api/rooms/${code}/players`, { name: 'Dora', token: randomUUID() })).status,
+    409,
+  );
   anna.send({ type: 'start' });
   ben.send({ type: 'leave' });
   await anna.when(({ room }) => room?.seats[second]?.kind === 'bot');
-  assert.equal((await post(`/api/rooms/${code}/players`, { name: 'Dora' })).status, 201);
+  assert.equal(
+    (await post(`/api/rooms/${code}/players`, { name: 'Dora', token: randomUUID() })).status,
+    201,
+  );
   await anna.when(({ room }) => room?.seats[second]?.name === 'Dora');
 });
 
@@ -231,7 +249,7 @@ function withClock(hands: string[], run: (table: ClockedTable) => void, ...moves
       ),
       seats: people.map((name) => ({ kind: 'human', name, token: name, standIn: false })),
     },
-    { botDelayMs: 1000, onChange: () => {}, onEmpty: () => {} },
+    { botDelayMs: 1000, awayAfterMs: 0, onChange: () => {}, onEmpty: () => {} },
   );
   try {
     let latest: RoomView | null = null;
@@ -242,7 +260,7 @@ function withClock(hands: string[], run: (table: ClockedTable) => void, ...moves
     }
     run({
       wait: (ms) => mock.timers.tick(ms),
-      play: (name, action) => room.handle(name, { type: 'play', bout: 1, action }),
+      play: (name, action) => room.handle(name, randomUUID(), { type: 'play', bout: 1, action }),
       now: () => {
         assert.ok(latest?.game?.bout);
         const { plays, isTaking } = latest.game.bout;
@@ -301,6 +319,74 @@ test('nobody gets more time because somebody else is done sooner', () => {
   );
 });
 
+test('a request that arrives twice counts once', async () => {
+  const { code, tokens, clients } = await open({ players: 2 }, 'Anna', 'Ben');
+  clients[first]?.send({ type: 'start' });
+  await Promise.all(clients.map((client) => client.when(({ room }) => room?.game != null)));
+  const seat = clients.findIndex((client) => client.isAwaited);
+  const [player, token] = [clients[seat], tokens[seat]];
+  assert.ok(player && token);
+  const move: ClientMessage = {
+    type: 'play',
+    bout: 1,
+    action: { type: 'attack', cards: [player.room?.game?.hand[0]?.id ?? 0] },
+  };
+  const id = randomUUID();
+  player.send(move, id);
+  await player.when(({ room }) => room?.game?.bout?.plays.length === 1);
+  await player.close();
+
+  const back = new Client(code, token);
+  await back.when(({ room }) => room !== null);
+  back.send(move, id);
+  back.send(move);
+  await waitFor(() => back.answers.length === 3);
+  assert.deepEqual(back.answers, [null, null, 'cardNotInHand'], 'hello, the same, a new one');
+});
+
+test('whoever asks for a seat again gets the same one', async () => {
+  const { code, clients } = await open({ players: 3 }, 'Anna');
+  const ben = { name: 'Ben', token: randomUUID() };
+  for (let attempt = 0; attempt < 2; attempt++) {
+    assert.equal((await post(`/api/rooms/${code}/players`, ben)).status, 201);
+  }
+  await clients[first]?.when(({ room }) => room?.seats[second]?.name === 'Ben');
+  assert.equal(clients[first]?.room?.seats[2], null);
+});
+
+test('the others only hear of a connection that stays away', () => {
+  mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  const room = new Room(newRoomState('BBBBB', DEFAULT_OPTIONS), {
+    botDelayMs: 1000,
+    awayAfterMs: 6000,
+    onChange: () => {},
+    onEmpty: () => {},
+  });
+  try {
+    let seats: RoomView['seats'] = [];
+    room.join('Anna', 'anna');
+    room.join('Ben', 'ben');
+    room.connect('anna', (message) => {
+      if (message.type === 'room') seats = message.room.seats;
+    });
+    const isBenHere = () => seats[second]?.connected;
+    const drop = room.connect('ben', () => {});
+    drop?.();
+    mock.timers.tick(5000);
+    const dropAgain = room.connect('ben', () => {});
+    mock.timers.tick(5000);
+    assert.equal(isBenHere(), true, 'back in time');
+    dropAgain?.();
+    mock.timers.tick(5999);
+    assert.equal(isBenHere(), true);
+    mock.timers.tick(1);
+    assert.equal(isBenHere(), false);
+  } finally {
+    room.close();
+    mock.timers.reset();
+  }
+});
+
 test('the level of the bots is shared by the table and survives a restart', async () => {
   const { code, tokens, clients } = await open({}, 'Anna', 'Ben');
   clients[first]?.send({ type: 'botLevel', level: 'hard' });
@@ -318,7 +404,11 @@ test('strangers and nonsense are turned away', async () => {
   assert.equal(closed, CLOSE_UNKNOWN);
   assert.equal((await fetch(`${address}/api/rooms/BBBBB`)).status, 404);
   const create = (name: string, options: object) =>
-    post('/api/rooms', { name, options: { ...DEFAULT_OPTIONS, ...options } });
+    post('/api/rooms', {
+      name,
+      token: randomUUID(),
+      options: { ...DEFAULT_OPTIONS, ...options },
+    });
   assert.equal((await create('', {})).status, 400);
   assert.equal((await create('Anna', { players: 7 })).status, 400);
   assert.equal((await create('Anna', { players: 5, deck: 24 })).status, 400);

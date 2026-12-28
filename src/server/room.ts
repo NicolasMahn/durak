@@ -1,4 +1,4 @@
-import { randomInt, randomUUID } from 'node:crypto';
+import { randomInt } from 'node:crypto';
 import { chooseAction, hurriedAction } from '../game/bot';
 import { clearTable, isSettled, play, RuleError, startGame, startNextRound } from '../game/engine';
 import type { BotLevel } from '../game/levels';
@@ -7,7 +7,7 @@ import { dueSeats } from '../game/rules';
 import type { Action, Game } from '../game/types';
 import { publicView, viewFor } from '../game/view';
 import type {
-  ClientMessage,
+  PlayerMessage,
   RoomFault,
   RoomInvitation,
   RoomView,
@@ -15,8 +15,16 @@ import type {
   ServerMessage,
 } from '../shared/protocol';
 
-type Occupant =
-  { kind: 'human'; name: string; token: string; standIn: boolean } | { kind: 'bot'; name: string };
+interface Human {
+  kind: 'human';
+  name: string;
+  token: string;
+  standIn: boolean;
+  /** Requests that already counted, in case one of them arrives again. */
+  handled?: string[];
+}
+
+type Occupant = Human | { kind: 'bot'; name: string };
 
 /** Everything about a table that must survive a restart. */
 export interface RoomState {
@@ -38,8 +46,12 @@ export class RoomError extends Error {
 
 export type Send = (message: ServerMessage) => void;
 
-export interface RoomOptions {
+export interface RoomPace {
   botDelayMs: number;
+  awayAfterMs: number;
+}
+
+export interface RoomOptions extends RoomPace {
   onChange: (state: RoomState) => void;
   /** The last human left. */
   onEmpty: (code: string) => void;
@@ -55,6 +67,9 @@ const STEP_LENGTH: Record<Step, number> = {
   accuse: 3,
   move: 1,
 };
+
+/** A browser repeats only its latest requests. */
+const HANDLED_KEPT = 20;
 
 const BOT_NAMES = ['Erna', 'Kurt', 'Hilde', 'Otto', 'Frieda', 'Emil', 'Lotte'];
 
@@ -76,7 +91,9 @@ export function newRoomState(code: string, options: TableOptions): RoomState {
 export class Room {
   readonly #state: RoomState;
   readonly #options: RoomOptions;
+  /** By token. Somebody whose connection just broke stays in here until they count as away. */
   readonly #connections = new Map<string, Set<Send>>();
+  readonly #gaps = new Map<string, NodeJS.Timeout>();
   /** What happens on its own next. */
   #next: { step: Step; timer: NodeJS.Timeout } | null = null;
   #clock: { moment: string; people: Seat[]; endsAt: number; timer: NodeJS.Timeout } | null = null;
@@ -104,14 +121,13 @@ export class Room {
     };
   }
 
-  /** Seats a new human and returns the secret token that lets them come back. */
-  join(name: string): string {
+  /** Seats a new human. The secret token lets them come back, and ask twice without harm. */
+  join(name: string, token: string): void {
+    if (this.#seatOf(token) !== null) return;
     const seat = this.#freeSeat();
     if (seat === null) throw new RoomError('roomFull');
-    const token = randomUUID();
     this.#state.seats[seat] = { kind: 'human', name, token, standIn: false };
     this.#changed();
-    return token;
   }
 
   /** Returns a function that ends the connection, or null for an unknown token. */
@@ -121,21 +137,35 @@ export class Room {
     if (occupant?.kind !== 'human') return null;
 
     occupant.standIn = false;
-    this.#connections.set(token, (this.#connections.get(token) ?? new Set()).add(send));
+    const own = this.#connections.get(token) ?? new Set();
+    this.#connections.set(token, own.add(send));
+    this.#endGap(token);
     this.#changed();
     return () => {
-      const own = this.#connections.get(token);
-      own?.delete(send);
-      if (own?.size === 0) this.#connections.delete(token);
-      this.#continueIfReady();
-      this.#changed();
+      own.delete(send);
+      if (own.size > 0 || this.#connections.get(token) !== own) return;
+      const timer = this.#after(this.#options.awayAfterMs, () => {
+        this.#endGap(token);
+        this.#connections.delete(token);
+        this.#continueIfReady();
+        this.#changed();
+      });
+      this.#gaps.set(token, timer);
     };
   }
 
+  #endGap(token: string): void {
+    clearTimeout(this.#gaps.get(token));
+    this.#gaps.delete(token);
+  }
+
   /** Carries out what a player asked for. Throws a RoomError or RuleError if it is not allowed. */
-  handle(token: string, message: Exclude<ClientMessage, { type: 'hello' }>): void {
+  handle(token: string, id: string, message: PlayerMessage): void {
     const seat = this.#seatOf(token);
-    if (seat === null) return;
+    const occupant = seat === null ? null : this.#state.seats[seat];
+    if (seat === null || occupant?.kind !== 'human') return;
+    const handled = occupant.handled ?? [];
+    if (handled.includes(id)) return;
     switch (message.type) {
       case 'sit':
         this.#sit(seat, message.seat);
@@ -163,6 +193,7 @@ export class Room {
         this.#leave(seat, token);
         break;
     }
+    occupant.handled = [...handled, id].slice(-HANDLED_KEPT);
     this.#changed();
   }
 
@@ -171,6 +202,7 @@ export class Room {
     this.#isClosed = true;
     this.#stopNext();
     this.#stopClock();
+    for (const token of this.#gaps.keys()) this.#endGap(token);
   }
 
   #sit(from: Seat, to: Seat): void {

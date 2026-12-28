@@ -172,6 +172,43 @@ test('an attack can be passed on, or taken', async ({ page }) => {
   await expect(page.getByLabel('verteidigt sich')).toBeVisible();
 });
 
+test('a move on a dead connection arrives once there is a new one', async ({ page }) => {
+  let isDead = false;
+  await page.routeWebSocket(/live$/, (browser) => {
+    const server = browser.connectToServer();
+    // A phone that lost its network gets no error. Nothing arrives any more, that is all.
+    let isSilent = false;
+    const relay = (send: (data: string | Buffer) => void) => (data: string | Buffer) => {
+      isSilent ||= isDead;
+      if (!isSilent) send(data);
+    };
+    browser.onMessage(relay((data) => server.send(data)));
+    server.onMessage(relay((data) => browser.send(data)));
+  });
+  await page.clock.install();
+  await sitDown(page, 'deadLine');
+  isDead = true;
+  await drag(page, 'Pik 9', page.getByRole('img', { name: /^Noch 12 Karten/ }));
+  await expect(page.getByText('Langsames Netz, dein Zug ist unterwegs …')).toBeVisible();
+  await page.clock.fastForward(5000);
+  await expect(page.getByText('Kein Netz. Dein Zug kommt noch an.')).toBeVisible();
+  isDead = false;
+  await page.clock.fastForward(10_000);
+  await expect(page.getByLabel(/^Pik 9 von Nicolas/)).toBeVisible();
+  await expect(page.getByText(/Netz/)).toBeHidden();
+});
+
+test('an invitation waits for a connection instead of saying that the table is gone', async ({
+  page,
+}) => {
+  const invitation = '**/api/rooms/*';
+  await page.route(invitation, (route) => route.abort());
+  await page.goto(`/${BROWSERS.chromium}${TABLES.attack}`);
+  await expect(page.getByText('Kein Netz, ich versuche es weiter …')).toBeVisible();
+  await page.unroute(invitation);
+  await expect(page.getByRole('button', { name: 'Mitspielen' })).toBeVisible();
+});
+
 test('a wrong card is only played on purpose, and may be noticed', async ({ page }) => {
   await sitDown(page, 'wrongCard');
   await select(page, 'Karo 7');

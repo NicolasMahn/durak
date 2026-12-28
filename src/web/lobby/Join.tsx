@@ -3,9 +3,12 @@ import type { RoomInvitation } from '../../shared/protocol';
 import { invitationTo, joinTable } from '../api';
 import { rememberedName } from '../memory';
 import { Button } from '../ui/Button';
+import { Notice } from '../ui/Notice';
 import { CardFan } from './CardFan';
 import styles from './lobby.module.css';
 import { cheatingNote, rulesSummary } from './optionTexts';
+
+const RETRY_MS = 3000;
 
 interface Props {
   code: string;
@@ -17,25 +20,36 @@ export function Join({ code, onSeated, onHome }: Props) {
   const [name, setName] = useState(rememberedName);
   const [invitation, setInvitation] = useState<RoomInvitation | 'loading' | 'missing'>('loading');
   const [isBusy, setBusy] = useState(false);
+  const [hasFailed, setFailed] = useState(false);
+  // The same for every try, so a lost answer does not leave a second person at the table.
+  const [token] = useState(() => crypto.randomUUID());
 
   useEffect(() => {
+    if (invitation !== 'loading') return;
+    let timer: number | undefined;
     let isCurrent = true;
-    void invitationTo(code).then((found) => {
-      if (isCurrent) setInvitation(found ?? 'missing');
-    });
+    const load = async () => {
+      const found = await invitationTo(code);
+      if (!isCurrent) return;
+      if (found === 'unreachable') timer = window.setTimeout(() => void load(), RETRY_MS);
+      else setInvitation(found === 'refused' ? 'missing' : found);
+    };
+    void load();
     return () => {
       isCurrent = false;
+      window.clearTimeout(timer);
     };
-  }, [code]);
+  }, [code, invitation]);
 
-  if (invitation === 'loading') return null;
+  if (invitation === 'loading') return <Notice>Kein Netz, ich versuche es weiter …</Notice>;
 
   const join = async () => {
     setBusy(true);
-    const seat = await joinTable(code, name.trim());
-    if (seat) return onSeated(seat.token, name.trim());
+    const seat = await joinTable(code, name.trim(), token);
+    if (typeof seat !== 'string') return onSeated(token, name.trim());
     setBusy(false);
-    setInvitation((await invitationTo(code)) ?? 'missing');
+    setFailed(seat === 'unreachable');
+    if (seat === 'refused') setInvitation('loading');
   };
 
   if (invitation === 'missing' || !invitation.canJoin) {
@@ -84,6 +98,11 @@ export function Join({ code, onSeated, onHome }: Props) {
         <Button tone="primary" type="submit" disabled={isBusy || name.trim() === ''}>
           Mitspielen
         </Button>
+        {hasFailed && (
+          <p className={styles.problem} role="alert">
+            Kein Netz. Versuch es gleich noch einmal.
+          </p>
+        )}
       </form>
     </main>
   );
