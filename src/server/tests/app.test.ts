@@ -77,7 +77,8 @@ class Client {
   /** The table waits for this player and nobody else, so nothing changes until they move. */
   get isAwaited(): boolean {
     const { game, seat } = this.room ?? {};
-    return game != null && dueSeats(game).every((due) => due === seat);
+    const [due, ...others] = game ? dueSeats(game) : [];
+    return due !== undefined && due === seat && others.length === 0;
   }
 
   send(message: ClientMessage) {
