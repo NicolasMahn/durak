@@ -65,7 +65,12 @@ const GAMES: Record<keyof typeof TABLES, () => Game> = {
   },
   tricks: () => table({ hands: ['8c 10s 6h', '7d Qd', 'Js 9s'], stock: 12, options: sly }),
   lastCard: () => table({ hands: ['8c', '7d Qd'] }),
-  clock: () => table({ hands: ['8c 10s', '7d Qd'], options: { clock: 15 } }),
+  clock: () =>
+    play(
+      table({ hands: ['9c 9d 6s', '8c 8d Js'], attacker: 1, stock: 12, options: { clock: 15 } }),
+      1,
+      attack('8c 8d'),
+    ),
 };
 
 /** Saves a table the way the server does. The person's token is the table's code. */

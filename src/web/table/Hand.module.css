@@ -80,7 +80,7 @@
   transform: translateY(-13px);
 }
 
-.slot[aria-pressed='true'] .travel > * {
+.slot[aria-pressed='true']:not([data-held]) .travel > * {
   outline: 2.5px solid var(--brass);
   outline-offset: -1px;
 }

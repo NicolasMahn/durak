@@ -82,6 +82,13 @@ test('the others throw in once the attacker had their say', () => {
   refuses('notBeatenYet', thrown, 0, 'done');
 });
 
+test('the others can still throw in after the attacker played their last card', () => {
+  const start = table({ hands: ['8c', '9c Kd Ks', '9d 9s Jc'] });
+  const beaten = after(start, [0, attack('8c')], [1, beat('9c', '8c')]);
+  assert.deepEqual(due(beaten), [2]);
+  assert.equal(after(beaten, [2, attack('9d')]).round.bout?.plays.length, 3);
+});
+
 test('at a table for neighbours only, the player across cannot throw in', () => {
   const setup = { hands: ['8c 6s', '9c Kd Ks', '9d 7d', '9s 7s'] };
   const moves: Parameters<typeof after>[1][] = [
@@ -294,6 +301,49 @@ test('tricks happen in secret and can be taken back until the next attack ends',
   assert.equal(nextAttack.round.bout?.number, 2);
 });
 
+test('whoever only held a slipped card is out once it goes back', () => {
+  const slipped = after(
+    table({ hands: ['7c Kd', '8c', '9s Qh'], options: ANYTHING }),
+    [0, attack('7c')],
+    [2, { type: 'slip', card: id('9s'), to: 1 }],
+    [1, beat('8c', '7c')],
+    [0, 'done'],
+    [2, 'done'],
+  );
+  const next = clearTable(slipped);
+  assert.equal(next.round.bout?.attacker, 1);
+  const caught = after(next, [0, { type: 'accuse', seat: 2, card: null }]);
+  assert.deepEqual(caught.round.finished, [1]);
+  assert.deepEqual(due(caught), [2]);
+  assert.equal(caught.round.bout?.defender, 0);
+
+  const lastTwo = after(
+    table({ hands: ['7c Kd 9s', '8c'], options: ANYTHING }),
+    [0, attack('7c')],
+    [0, { type: 'slip', card: id('9s'), to: 1 }],
+    [1, beat('8c', '7c')],
+    [0, 'done'],
+  );
+  const over = after(clearTable(lastTwo), [1, { type: 'accuse', seat: 0, card: null }]);
+  assert.equal(over.round.bout, null);
+  assert.deepEqual(over.results, [{ durak: 0 }]);
+});
+
+test('a trick is told apart from the ones before, even after moves were taken back', () => {
+  const game = after(
+    table({ hands: ['8c 10s', '7d Kd', 'Ks 7c Jd'], options: ANYTHING }),
+    [0, attack('8c')],
+    [1, beat('7d', '8c')],
+    [0, 'done'],
+    [2, attack('Jd')],
+    [1, { type: 'peek', at: 0 }],
+    [0, { type: 'accuse', seat: 1, card: id('7d') }],
+    [2, { type: 'peek', at: 0 }],
+    [0, { type: 'accuse', seat: 1, card: null }],
+  );
+  assert.deepEqual(game.round.caught, [1], 'the other one was not accused');
+});
+
 test('only the one who peeks sees the cards, and only during this attack', () => {
   const start = table({ hands: ['8c 10s', '9c Kd', 'Ks 7c'], options: ANYTHING });
   const peeking = after(start, [0, { type: 'peek', at: 1 }]);
@@ -302,6 +352,8 @@ test('only the one who peeks sees the cards, and only during this attack', () =>
     ids('9c Kd'),
   );
   assert.equal(viewFor(peeking, 2).peeked, null);
+  const caught = after(peeking, [1, { type: 'accuse', seat: 0, card: null }]);
+  assert.equal(viewFor(caught, 0).peeked, null);
   const next = clearTable(after(peeking, [0, attack('8c')], [1, take], [0, 'done'], [2, 'done']));
   assert.equal(viewFor(next, 0).peeked, null);
 });

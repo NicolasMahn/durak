@@ -28,10 +28,14 @@ function enter(code: string, token: string, name: string) {
 
 function Table({ code }: { code: string }) {
   const [token, setToken] = useState(() => rememberedToken(code));
-  const leave = useCallback(() => {
-    forgetSeat(code);
-    goTo('/');
-  }, [code]);
+  const leave = useCallback(
+    (hasGivenUpSeat: boolean) => {
+      // Without a connection the seat is still taken, and only this browser can come back to it.
+      if (hasGivenUpSeat) forgetSeat(code);
+      goTo('/');
+    },
+    [code],
+  );
   const loseSeat = useCallback(() => {
     forgetSeat(code);
     setToken(null);

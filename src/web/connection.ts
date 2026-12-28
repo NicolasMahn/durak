@@ -54,10 +54,12 @@ export class RoomConnection {
 
   readonly current = (): ConnectionState => this.#state;
 
-  readonly send = (message: ClientMessage): void => {
-    if (this.#socket?.readyState !== WebSocket.OPEN) return;
+  /** Returns whether there was a connection to send it on. */
+  readonly send = (message: ClientMessage): boolean => {
+    if (this.#socket?.readyState !== WebSocket.OPEN) return false;
     this.#socket.send(JSON.stringify(message));
     if (message.type === 'play') this.#update({ isWaiting: true, refusal: null });
+    return true;
   };
 
   #open(): void {

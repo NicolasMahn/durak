@@ -99,7 +99,12 @@ export function play(before: Game, seat: Seat, action: Action): Game {
     const { cards } = must(bout.plays.at(-1));
     cheat(round, { type: 'wrongCard', seat, cards });
   }
+  // Without cards the attacker has no say, and the others must not wait for it.
+  if (handOf(round, bout.attacker).length === 0) bout.attackerIsDone = true;
   updateFinished(round);
+  // Whoever only held a slipped card is out once it goes back, and can neither attack nor defend.
+  const isMissing = [bout.attacker, bout.defender].some((seat) => round.finished.includes(seat));
+  if (isMissing && bout.plays.length === 0) beginAttack(game, bout.number, bout.attacker);
   return game;
 }
 
@@ -134,19 +139,25 @@ export function clearTable(before: Game): Game {
   }
   updateFinished(round, order);
 
-  const players = order.filter((seat) => !round.finished.includes(seat));
-  const [last] = players;
-  if (last === undefined || players.length === 1) {
-    round.bout = null;
-    const lastOut = options.draw ? null : must(round.finished.at(-1));
-    game.results.push({ durak: last ?? lastOut });
-    return game;
-  }
-  const seats = { options, finished: round.finished };
-  const next =
-    isTaking || !players.includes(defender) ? must(seatAfter(seats, defender)) : defender;
-  round.bout = newBout(bout.number + 1, next, must(seatAfter(seats, next)), players);
+  // Taking the cards costs the defender their turn.
+  const [, afterDefender] = seatsFrom(options.players, defender);
+  beginAttack(game, bout.number + 1, isTaking ? must(afterDefender) : defender);
   return game;
+}
+
+/** Lets `first` attack, or whoever comes next if they are out. Without two players it is over. */
+function beginAttack({ options, round, results }: Game, number: number, first: Seat): void {
+  const players = seatsFrom(options.players, first).filter(
+    (seat) => !round.finished.includes(seat),
+  );
+  const [attacker, defender] = players;
+  if (attacker !== undefined && defender !== undefined) {
+    round.bout = newBout(number, attacker, defender, players);
+    return;
+  }
+  round.bout = null;
+  const lastOut = options.draw ? null : must(round.finished.at(-1));
+  results.push({ durak: attacker ?? lastOut });
 }
 
 /** Copies every list a move can change. Cards and moves are never modified, only replaced. */
@@ -275,7 +286,7 @@ function cheat(
 ): void {
   round.cheats.push({
     ...cheat,
-    id: round.number * 1000 + round.cheats.length,
+    id: (round.cheats.at(-1)?.id ?? round.number * 1000) + 1,
     bout: must(round.bout).number,
     target,
     cards,

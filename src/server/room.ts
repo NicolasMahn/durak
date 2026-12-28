@@ -363,7 +363,15 @@ export class Room {
       this.#stopClock();
       return;
     }
-    const moment = [game?.round.number, bout.number, bout.plays.length, bout.isTaking].join('/');
+    const { attacker, attackerIsDone, isTaking, plays } = bout;
+    const moment = [
+      game?.round.number,
+      bout.number,
+      attacker,
+      attackerIsDone,
+      plays.length,
+      isTaking,
+    ].join('/');
     if (this.#clock?.moment === moment) return;
     this.#stopClock();
     const ms = options.clock * 1000;
@@ -375,10 +383,11 @@ export class Room {
   }
 
   #hurry(): void {
-    for (const seat of seatsOf(this.#state.options.players)) {
+    // Decided before the first move, because whoever is due after it has only just begun to think.
+    const late = this.#state.game ? this.#duePeople(this.#state.game) : [];
+    for (const seat of late) {
       const { game } = this.#state;
-      if (!game || !this.#duePeople(game).includes(seat)) continue;
-      const action = hurriedAction(viewFor(game, seat), random);
+      const action = game && hurriedAction(viewFor(game, seat));
       if (action) this.#play(seat, action);
     }
     this.#changed();

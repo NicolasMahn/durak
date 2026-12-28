@@ -141,6 +141,23 @@ test('cards can be dragged onto the one they beat, and slide back if they do not
   await expect(page.getByText('Du hast alles geschlagen')).toBeVisible();
 });
 
+test('every turn has its own countdown', async ({ page }) => {
+  await sitDown(page, 'clock');
+  // Only the countdown runs for longer than a few seconds.
+  const elapsed = () =>
+    page.evaluate(() => {
+      const bar = document
+        .getAnimations()
+        .find(({ effect }) => Number(effect?.getTiming().duration) > 5000);
+      return Number(bar?.currentTime);
+    });
+  await expect.poll(elapsed).toBeGreaterThan(1500);
+  await select(page, 'Karo 9');
+  await button(page, 'Schlagen').click();
+  await expect(page.getByLabel('Karo 9 auf Karo 8')).toBeVisible();
+  expect(await elapsed()).toBeLessThan(1000);
+});
+
 test('a card dropped beside the attack passes it on', async ({ page }) => {
   await sitDown(page, 'draggedPass');
   await drag(page, 'Herz 8', page.getByRole('img', { name: /^Noch 12 Karten/ }));

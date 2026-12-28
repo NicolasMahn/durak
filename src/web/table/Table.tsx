@@ -60,7 +60,8 @@ export function Table({ room, game, refusal, isWaiting, send, onLeave }: Props) 
   const plays = bout?.plays ?? [];
   const isDefender = seat === bout?.defender;
   const isPlaying = bout?.players.includes(seat) === true;
-  const isDue = dueSeats(game).includes(seat);
+  const due = dueSeats(game);
+  const isDue = due.includes(seat);
   const canPassOn = isDefender && options.passing && !plays.some(({ type }) => type === 'beat');
   const selected = game.hand.filter((card) => chosen.has(card.id));
   const [single = null] = selected.length === 1 ? selected : [];
@@ -197,7 +198,8 @@ export function Table({ room, game, refusal, isWaiting, send, onLeave }: Props) 
       <section className={styles.dock} aria-label="Deine Karten">
         {room.msLeft !== null && options.clock && (
           <span
-            key={room.msLeft}
+            // Turns often begin with exactly the same time left, and each needs its own countdown.
+            key={[plays.length, ...due, room.msLeft].join('/')}
             className={styles.clock}
             style={
               {
@@ -219,7 +221,7 @@ export function Table({ room, game, refusal, isWaiting, send, onLeave }: Props) 
           <p className={styles.hint} role="status">
             {suspect
               ? `Hat ${nameOf(room.seats, suspect.seat)} geschummelt? Wenn nicht, ziehst du eine Strafkarte.`
-              : refusal
+              : refusal && !hasSelected
                 ? FAULT_TEXTS[refusal]
                 : hintFor(game, room.seats, canConsider ? considered : null)}
           </p>

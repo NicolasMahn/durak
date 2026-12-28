@@ -145,7 +145,7 @@ export function chooseOddly(...[view, random]: Parameters<typeof chooseAction>):
     const action = pick(attempts);
     if (action && isAllowed(view, action)) return action;
   }
-  return hurriedAction(view, random);
+  return hurriedAction(view);
 }
 
 const isAllowed = (view: Parameters<typeof chooseAction>[0], action: Action) => {

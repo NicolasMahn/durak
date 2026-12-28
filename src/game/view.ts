@@ -27,7 +27,8 @@ export function viewFor(game: Game, seat: Seat): PlayerView {
   const own = round.cheats.filter(
     (cheat) => cheat.seat === seat && cheat.bout === round.bout?.number && isTrick(cheat),
   );
-  const seen = own.find(({ type }) => type === 'peek')?.target ?? null;
+  const peek = own.find(({ type, caughtBy }) => type === 'peek' && caughtBy === null);
+  const seen = peek?.target ?? null;
   return {
     ...publicView(game),
     seat,

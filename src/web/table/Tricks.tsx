@@ -30,9 +30,10 @@ export function Tricks({ view, seats, card, onTrick }: Props) {
       </Button>
     );
   };
-  // Every trick has the same obstacle when the player may not cheat at all right now.
+  // Every trick has the same obstacle when the player may not cheat at all right now. That nobody
+  // else has cards is not one, because some tricks need nobody else.
   const { fault } = optionFor(view, { type: 'peek', at: others[0] ?? -1 });
-  if (fault) return <p className={styles.lead}>{FAULT_TEXTS[fault]}</p>;
+  if (fault && fault !== 'notAPlayer') return <p className={styles.lead}>{FAULT_TEXTS[fault]}</p>;
 
   return (
     <div className={styles.tricks}>
@@ -50,7 +51,7 @@ export function Tricks({ view, seats, card, onTrick }: Props) {
               Gegen den Trumpf <CardChip card={view.trump} /> tauschen
             </Button>
           )}
-          <p>Oder jemandem unterschieben:</p>
+          {others.length > 0 && <p>Oder jemandem unterschieben:</p>}
           <div className={styles.names}>
             {others.map((seat) =>
               button(nameOf(seats, seat), { type: 'slip', card: card.id, to: seat }, seat),
@@ -63,7 +64,7 @@ export function Tricks({ view, seats, card, onTrick }: Props) {
           unterzuschieben.
         </p>
       )}
-      <p>In die Karten schauen bei:</p>
+      {others.length > 0 && <p>In die Karten schauen bei:</p>}
       <div className={styles.names}>
         {others.map((seat) => button(nameOf(seats, seat), { type: 'peek', at: seat }, seat))}
       </div>

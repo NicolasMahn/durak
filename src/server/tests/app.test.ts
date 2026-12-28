@@ -6,9 +6,12 @@ import { afterEach, beforeEach, mock, test } from 'node:test';
 import type { FastifyInstance } from 'fastify';
 import WebSocket from 'ws';
 import { chooseAction } from '../../game/bot';
+import { play } from '../../game/engine';
 import { DEFAULT_OPTIONS, type TableOptions } from '../../game/options';
 import { dueSeats } from '../../game/rules';
+import { id, ids, table } from '../../game/tests/testing';
 import type { Action } from '../../game/types';
+import { publicView } from '../../game/view';
 import {
   CLOSE_UNKNOWN,
   type ClientMessage,
@@ -213,34 +216,76 @@ test('moves against the rules, or for an attack that is over, are answered with 
   assert.deepEqual(waiting.refusals, [isDefender ? 'youDefend' : 'attackerFirst', 'tooLate']);
 });
 
-test('when the time is up, the simplest move is made for whoever has to act', () => {
+/** Three people in the middle of a game with 15 seconds to think, and a clock the test moves. */
+function withClock(hands: string[], run: (table: ClockedTable) => void, ...moves: Action[]) {
   mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  const options: TableOptions = { ...DEFAULT_OPTIONS, clock: 15 };
+  const start = table({ hands, options });
+  const people = ['Anna', 'Ben', 'Cleo'];
+  const room = new Room(
+    {
+      ...newRoomState('BBBBB', options),
+      game: moves.reduce(
+        (game, move) => play(game, dueSeats(publicView(game))[0] ?? 0, move),
+        start,
+      ),
+      seats: people.map((name) => ({ kind: 'human', name, token: name, standIn: false })),
+    },
+    { botDelayMs: 1000, onChange: () => {}, onEmpty: () => {} },
+  );
   try {
-    const seen: RoomView[] = [];
-    const room = new Room(newRoomState('BBBBB', { ...DEFAULT_OPTIONS, players: 2, clock: 15 }), {
-      botDelayMs: 1000,
-      onChange: () => {},
-      onEmpty: () => {},
-    });
-    const tokens = ['Anna', 'Ben'].map((name) => room.join(name));
-    for (const token of tokens) {
-      room.connect(token, (message) => {
-        if (message.type === 'room') seen.push(message.room);
+    let latest: RoomView | null = null;
+    for (const name of people) {
+      room.connect(name, (message) => {
+        if (message.type === 'room') latest = message.room;
       });
     }
-    room.handle(tokens[0] ?? '', { type: 'start' });
-    assert.equal(seen.at(-1)?.msLeft, 15_000);
-    mock.timers.tick(14_000);
-    assert.equal(seen.at(-1)?.game?.bout?.plays.length, 0);
-    mock.timers.tick(1000);
-    assert.equal(seen.at(-1)?.game?.bout?.plays.length, 1);
-    assert.equal(seen.at(-1)?.msLeft, 15_000);
-    mock.timers.tick(15_000);
-    assert.equal(seen.at(-1)?.game?.bout?.isTaking, true);
-    room.close();
+    run({
+      wait: (ms) => mock.timers.tick(ms),
+      play: (name, action) => room.handle(name, { type: 'play', bout: 1, action }),
+      now: () => {
+        assert.ok(latest?.game?.bout);
+        const { plays, isTaking } = latest.game.bout;
+        const cards = plays.flatMap((entry) => entry.cards.map((card) => card.id));
+        return { cards, isTaking, msLeft: latest.msLeft };
+      },
+    });
   } finally {
+    room.close();
     mock.timers.reset();
   }
+}
+
+interface ClockedTable {
+  wait: (ms: number) => void;
+  play: (name: string, action: Action) => void;
+  now: () => { cards: number[]; isTaking: boolean; msLeft: number | null };
+}
+
+test('when the time is up, the smallest card is played, and the next person gets their own time', () => {
+  withClock(['8c 8d 7s Kd', '9c Qd', '9s Jc'], ({ wait, now }) => {
+    wait(14_000);
+    assert.deepEqual(now().cards, []);
+    wait(1000);
+    assert.deepEqual(now(), { cards: ids('7s'), isTaking: false, msLeft: 15_000 });
+    wait(15_000);
+    assert.equal(now().isTaking, true);
+  });
+});
+
+test('once the attacker is done, the others get the whole time to throw something in', () => {
+  const attack: Action = { type: 'attack', cards: ids('8c') };
+  const beat: Action = { type: 'beat', card: id('9c'), target: id('8c') };
+  withClock(
+    ['8c 7s', '9c Qd Kd', '9s Jc'],
+    ({ wait, play, now }) => {
+      wait(14_000);
+      play('Anna', { type: 'done', seen: 2 });
+      assert.equal(now().msLeft, 15_000);
+    },
+    attack,
+    beat,
+  );
 });
 
 test('the level of the bots is shared by the table and survives a restart', async () => {

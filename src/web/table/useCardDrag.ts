@@ -63,9 +63,9 @@ export function useCardDrag(
       event.currentTarget.setPointerCapture(event.pointerId);
       grip.current = { card, node, x: event.clientX, y: event.clientY, hasMoved: false };
     },
-    onPointerMove: ({ clientX, clientY }) => {
+    onPointerMove: ({ clientX, clientY, isPrimary }) => {
       const { current } = grip;
-      if (!current) return;
+      if (!current || !isPrimary) return;
       const [x, y] = [clientX - current.x, clientY - current.y];
       if (!current.hasMoved && Math.hypot(x, y) < TAP_TOLERANCE) return;
       current.hasMoved = true;
@@ -77,12 +77,15 @@ export function useCardDrag(
           : { card, ...spot },
       );
     },
-    onPointerUp: ({ clientX, clientY }) => {
+    onPointerUp: ({ clientX, clientY, isPrimary }) => {
+      if (!isPrimary) return;
       const { isOnTable, onto } = spotAt(table.current, clientX, clientY);
       const isPlayed = grip.current?.hasMoved && isOnTable && drop(card, onto);
       letGo(isPlayed ? ANSWER_MS : 0);
     },
-    onPointerCancel: () => letGo(0),
+    onPointerCancel: ({ isPrimary }) => {
+      if (isPrimary) letGo(0);
+    },
     onClickCapture: (event) => {
       if (grip.current?.hasMoved) event.stopPropagation();
     },
