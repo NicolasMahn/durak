@@ -1,6 +1,6 @@
 import { DECK_SIZES } from '../../game/cards';
 import { CLOCKS, hasEnoughCards, type TableOptions, type Throwers } from '../../game/options';
-import { Choice } from './Choice';
+import { Choice } from '../ui/Choice';
 import styles from './lobby.module.css';
 
 interface Props {

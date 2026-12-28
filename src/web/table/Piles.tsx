@@ -1,6 +1,6 @@
 import type { PlayerView, TableEvent } from '../../game/types';
 import type { SeatView } from '../../shared/protocol';
-import { CardBack, CardChip, CardFace } from './CardFace';
+import { CardBack, CardChips, CardFace } from './CardFace';
 import styles from './Piles.module.css';
 import { cardName, nameOf, suitName } from './presentation';
 import { SuitIcon } from './SuitIcon';
@@ -79,8 +79,7 @@ function EventText({
 }) {
   const isMe = event.seat === me;
   const who = isMe ? 'Du' : nameOf(seats, event.seat);
-  const cards =
-    'cards' in event ? event.cards.map((card) => <CardChip key={card.id} card={card} />) : null;
+  const cards = 'cards' in event ? <CardChips cards={event.cards} /> : null;
   switch (event.type) {
     case 'attack':
       return (

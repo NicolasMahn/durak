@@ -242,6 +242,16 @@ test('when the time is up, the simplest move is made for whoever has to act', ()
   }
 });
 
+test('the level of the bots is shared by the table and survives a restart', async () => {
+  const { code, tokens, clients } = await open({}, 'Anna', 'Ben');
+  clients[first]?.send({ type: 'botLevel', level: 'hard' });
+  await clients[second]?.when(({ room }) => room?.botLevel === 'hard');
+  await app.close();
+  await start();
+  const back = new Client(code, tokens[first] ?? '');
+  await back.when(({ room }) => room?.botLevel === 'hard');
+});
+
 test('strangers and nonsense are turned away', async () => {
   const { code } = await open({}, 'Anna');
   const stranger = new Client(code, 'guess');

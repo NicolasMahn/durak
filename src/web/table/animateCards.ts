@@ -44,20 +44,16 @@ function moveCards(cards: Map<string, DOMRect>, places: Map<string, DOMRect>, or
     const from = cards.get(card) ?? places.get(place);
     const to = element.getBoundingClientRect();
     if (!from || to.width === 0 || moved >= MAX_ANIMATED) continue;
-    // A hand is as wide as the screen, but its cards are not.
-    const size = Math.min(from.width, to.width);
-    const x = from.left + (from.width - size) / 2 - to.left;
-    const y = from.top - to.top;
+    const x = from.left + from.width / 2 - (to.left + to.width / 2);
+    const y = from.top + from.height / 2 - (to.top + to.height / 2);
+    // A fanned hand is as tall as a card but much wider, so only the height tells the size.
+    const scale = from.height / to.height;
     // Cards that only shift a little inside the hand need no journey.
     if (Math.hypot(x, y) < to.width) continue;
     element.animate(
       [
-        {
-          transform: `translate(${x}px, ${y}px) scale(${size / to.width})`,
-          transformOrigin: 'top left',
-          zIndex: 5,
-        },
-        { transform: 'none', transformOrigin: 'top left', zIndex: 5 },
+        { transform: `translate(${x}px, ${y}px) scale(${scale})`, zIndex: 5 },
+        { transform: 'none', zIndex: 5 },
       ],
       {
         duration: DURATION_MS,

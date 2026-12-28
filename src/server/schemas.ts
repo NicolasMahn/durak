@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { DECK_SIZES } from '../game/cards';
+import { BOT_LEVELS } from '../game/levels';
 import {
   CHEATING,
   CLOCKS,
@@ -49,5 +50,6 @@ export const clientMessageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('play'), bout: z.number().int(), action: actionSchema }),
   z.object({ type: z.literal('ready') }),
   z.object({ type: z.literal('standIn'), seat }),
+  z.object({ type: z.literal('botLevel'), level: z.enum(BOT_LEVELS) }),
   z.object({ type: z.literal('leave') }),
 ]) satisfies z.ZodType<ClientMessage>;

@@ -14,13 +14,9 @@
 }
 
 .menu {
-  display: flex;
-}
-
-.menu button {
   display: grid;
   place-items: center;
-  width: 38px;
+  width: 44px;
   height: 44px;
   color: var(--text-soft);
 }
@@ -185,10 +181,10 @@
   margin: 12px auto 0;
 }
 
-.leave {
+.sheet {
   display: grid;
-  gap: 18px;
-  padding-top: 4px;
+  gap: 12px;
+  padding-top: 24px;
 }
 
 /* A phone on its side: the piles beside the attack, the buttons beside the hand. */
@@ -234,8 +230,4 @@
   .actions > * {
     min-height: 40px;
   }
-}
-
-.tally {
-  padding-top: 28px;
 }

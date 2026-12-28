@@ -59,8 +59,9 @@
   line-height: 1.2;
 }
 
-.chip + .chip {
-  margin-left: 3px;
+.chips {
+  display: inline-flex;
+  gap: 3px;
 }
 
 .chip svg {

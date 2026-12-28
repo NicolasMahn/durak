@@ -31,3 +31,13 @@ export function CardChip({ card }: { card: Card }) {
     </span>
   );
 }
+
+export function CardChips({ cards }: { cards: readonly Card[] }) {
+  return (
+    <span className={styles.chips}>
+      {cards.map((card) => (
+        <CardChip key={card.id} card={card} />
+      ))}
+    </span>
+  );
+}

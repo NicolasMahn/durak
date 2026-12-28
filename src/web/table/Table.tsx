@@ -1,16 +1,16 @@
-import { BookOpen, LogOut, VenetianMask } from 'lucide-react';
+import { BookOpen, LogOut, Menu, VenetianMask } from 'lucide-react';
 import { useEffect, useState, type CSSProperties } from 'react';
 import type { Card } from '../../game/cards';
 import type { Seat } from '../../game/options';
 import { dueSeats, openCards, playWith } from '../../game/rules';
 import type { Action, PlayerView } from '../../game/types';
 import type { ClientMessage, RoomView, ServerMessage } from '../../shared/protocol';
+import { BotLevelChoice } from '../ui/BotLevelChoice';
 import { Button } from '../ui/Button';
 import { Sheet } from '../ui/Sheet';
 import { Battlefield } from './Battlefield';
 import { CardFace } from './CardFace';
 import { FAULT_TEXTS } from './faults';
-import { FoolsCap } from './FoolsCap';
 import { Hand } from './Hand';
 import { hintFor } from './hint';
 import {
@@ -52,7 +52,7 @@ const NOTHING: ReadonlySet<number> = new Set();
 export function Table({ room, game, refusal, isWaiting, send, onLeave }: Props) {
   const [chosen, setChosen] = useState(NOTHING);
   const [suspicion, setSuspicion] = useState<Suspect | null>(null);
-  const [sheet, setSheet] = useState<'rules' | 'tally' | 'tricks' | 'leave' | null>(null);
+  const [sheet, setSheet] = useState<'menu' | 'rules' | 'tricks' | 'leave' | null>(null);
 
   const { bout, seat, options } = game;
   const plays = bout?.plays ?? [];
@@ -144,17 +144,14 @@ export function Table({ room, game, refusal, isWaiting, send, onLeave }: Props) 
     <main className={styles.table} data-turn={isDue}>
       <header className={styles.top}>
         <Seats view={game} seats={room.seats} suspect={suspect?.seat ?? null} onSeat={onSeat} />
-        <nav className={styles.menu}>
-          <button type="button" onClick={() => setSheet('tally')} aria-label="Bisherige Runden">
-            <FoolsCap size={22} />
-          </button>
-          <button type="button" onClick={() => setSheet('rules')} aria-label="Regeln">
-            <BookOpen size={20} />
-          </button>
-          <button type="button" onClick={() => setSheet('leave')} aria-label="Tisch verlassen">
-            <LogOut size={20} />
-          </button>
-        </nav>
+        <button
+          type="button"
+          className={styles.menu}
+          onClick={() => setSheet('menu')}
+          aria-label="Spielstand und Regeln"
+        >
+          <Menu size={24} />
+        </button>
       </header>
 
       <div className={styles.felt}>
@@ -257,10 +254,24 @@ export function Table({ room, game, refusal, isWaiting, send, onLeave }: Props) 
           <Rules options={options} />
         </Sheet>
       )}
-      {sheet === 'tally' && (
-        <Sheet label="Bisherige Runden" onClose={() => setSheet(null)}>
-          <div className={styles.tally}>
+      {sheet === 'menu' && (
+        <Sheet label="Spielstand und Regeln" onClose={() => setSheet(null)}>
+          <div className={styles.sheet}>
             <Tally view={game} seats={room.seats} />
+            {room.seats.some((other) => other?.kind === 'bot') && (
+              <BotLevelChoice
+                level={room.botLevel}
+                onChange={(level) => send({ type: 'botLevel', level })}
+              />
+            )}
+            <Button onClick={() => setSheet('rules')}>
+              <BookOpen size={18} />
+              Regeln
+            </Button>
+            <Button onClick={() => setSheet('leave')}>
+              <LogOut size={18} />
+              Tisch verlassen
+            </Button>
           </div>
         </Sheet>
       )}
@@ -271,7 +282,7 @@ export function Table({ room, game, refusal, isWaiting, send, onLeave }: Props) 
       )}
       {sheet === 'leave' && (
         <Sheet label="Tisch verlassen" onClose={() => setSheet(null)}>
-          <div className={styles.leave}>
+          <div className={styles.sheet}>
             <p>Ein Bot spielt für dich weiter.</p>
             <Button tone="primary" onClick={onLeave}>
               Tisch verlassen

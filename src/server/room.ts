@@ -1,6 +1,7 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { chooseAction, hurriedAction } from '../game/bot';
 import { clearTable, isSettled, play, RuleError, startGame, startNextRound } from '../game/engine';
+import type { BotLevel } from '../game/levels';
 import { seatsOf, type Seat, type TableOptions } from '../game/options';
 import { dueSeats } from '../game/rules';
 import type { Action, Game } from '../game/types';
@@ -22,6 +23,7 @@ export interface RoomState {
   code: string;
   options: TableOptions;
   seats: (Occupant | null)[];
+  botLevel: BotLevel;
   game: Game | null;
   ready: Seat[];
   updatedAt: string;
@@ -63,6 +65,7 @@ export function newRoomState(code: string, options: TableOptions): RoomState {
     code,
     options,
     seats: seatsOf(options.players).map(() => null),
+    botLevel: 'normal',
     game: null,
     ready: [],
     updatedAt: new Date().toISOString(),
@@ -152,6 +155,9 @@ export class Room {
         break;
       case 'standIn':
         this.#standIn(message.seat);
+        break;
+      case 'botLevel':
+        this.#state.botLevel = message.level;
         break;
       case 'leave':
         this.#leave(seat, token);
@@ -269,11 +275,12 @@ export class Room {
   }
 
   #viewFor(seat: Seat): RoomView {
-    const { code, options, game, ready, seats } = this.#state;
+    const { code, options, botLevel, game, ready, seats } = this.#state;
     return {
       code,
       options,
       seat,
+      botLevel,
       ready,
       msLeft: this.#clock && Math.max(0, this.#clock.endsAt - Date.now()),
       game: game && viewFor(game, seat),
@@ -333,12 +340,15 @@ export class Room {
   }
 
   #nextBotMove(): { seat: Seat; action: Action } | null {
-    const { game, seats } = this.#state;
+    const { botLevel, game, seats } = this.#state;
     if (!game) return null;
     for (const [seat, occupant] of seats.entries()) {
       const isStandIn = occupant?.kind === 'human' && occupant.standIn;
       if (occupant?.kind !== 'bot' && !isStandIn) continue;
-      const action = chooseAction(viewFor(game, seat), random, { isHonest: isStandIn });
+      const action = chooseAction(viewFor(game, seat), random, {
+        level: botLevel,
+        isHonest: isStandIn,
+      });
       if (action) return { seat, action };
     }
     return null;
@@ -368,7 +378,7 @@ export class Room {
     for (const seat of seatsOf(this.#state.options.players)) {
       const { game } = this.#state;
       if (!game || !this.#duePeople(game).includes(seat)) continue;
-      const action = hurriedAction(viewFor(game, seat));
+      const action = hurriedAction(viewFor(game, seat), random);
       if (action) this.#play(seat, action);
     }
     this.#changed();

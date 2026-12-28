@@ -3,7 +3,7 @@ import type { Cheat, PlayerView } from '../../game/types';
 import type { ClientMessage, RoomView } from '../../shared/protocol';
 import { Button } from '../ui/Button';
 import { Sheet } from '../ui/Sheet';
-import { CardChip } from './CardFace';
+import { CardChip, CardChips } from './CardFace';
 import { FoolsCap } from './FoolsCap';
 import { listNames, nameOf } from './presentation';
 import styles from './sheets.module.css';
@@ -67,11 +67,7 @@ function confession(cheat: Cheat, me: number, { seats }: RoomView): ReactNode {
     case 'wrongCard':
       return (
         <>
-          {who}{' '}
-          {cheat.cards.map((each) => (
-            <CardChip key={each.id} card={each} />
-          ))}{' '}
-          falsch gelegt.
+          {who} <CardChips cards={cheat.cards} /> falsch gelegt.
         </>
       );
     case 'hide':

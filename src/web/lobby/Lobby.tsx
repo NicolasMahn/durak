@@ -1,6 +1,7 @@
 import { Share2 } from 'lucide-react';
 import { useState } from 'react';
 import type { ClientMessage, RoomView } from '../../shared/protocol';
+import { BotLevelChoice } from '../ui/BotLevelChoice';
 import { Button } from '../ui/Button';
 import styles from './lobby.module.css';
 import { cheatingNote, rulesSummary } from './optionTexts';
@@ -62,6 +63,12 @@ export function Lobby({ room, send, onLeave }: Props) {
         {rulesSummary(room.options)}
       </p>
 
+      {empty > 0 && (
+        <BotLevelChoice
+          level={room.botLevel}
+          onChange={(level) => send({ type: 'botLevel', level })}
+        />
+      )}
       <Button tone="primary" onClick={() => send({ type: 'start' })}>
         {empty === 0 ? 'Karten geben' : `Mit ${empty} ${empty === 1 ? 'Bot' : 'Bots'} starten`}
       </Button>

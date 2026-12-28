@@ -3,15 +3,18 @@ import { chooseAction, hurriedAction } from '../bot';
 import { DECK_SIZES } from '../cards';
 import { clearTable, isSettled, play, startGame, type Random } from '../engine';
 import {
+  DEFAULT_OPTIONS,
   hasEnoughCards,
   PLAYER_COUNTS,
   seatsOf,
   THROWERS,
   type Cheating,
+  type Seat,
   type TableOptions,
 } from '../options';
 import { dueSeats, faultOf, isCheat, openCards } from '../rules';
-import type { Action, Game } from '../types';
+import type { BotLevel } from '../levels';
+import type { Action, Game, PlayerView } from '../types';
 import { viewFor } from '../view';
 import { seeded } from './testing';
 
@@ -61,7 +64,7 @@ function playRound(
     const context = () => `move ${count} of round ${tally.rounds}, ${JSON.stringify(options)}`;
     if (count === MOVES_LIMIT) assert.fail(`${context()}: the round does not end`);
     const seen = game.round.events.at(-1)?.id ?? 0;
-    game = isSettled(game) ? clearTable(game) : move(game, random, choose);
+    game = playOn(game, (view) => choose(view, random));
     const news = game.round.events.filter(({ id }) => id > seen);
     if (news.some(({ type }) => type === 'accusedWrongly')) tally.accusedWrongly += 1;
     assertSound(game, context);
@@ -75,16 +78,47 @@ function playRound(
   tally.caught += cheats.filter(({ caughtBy }) => caughtBy !== null).length;
 }
 
-function move(game: Game, random: Random, choose: typeof chooseAction): Game {
+/** Clears the table or makes the next move of whoever has one. */
+export function playOn(game: Game, choose: (view: PlayerView) => Action | null): Game {
+  if (isSettled(game)) return clearTable(game);
   for (const seat of seatsOf(game.options.players)) {
-    const action = choose(viewFor(game, seat), random);
+    const action = choose(viewFor(game, seat));
     if (action) return play(game, seat, action);
   }
   throw new Error(`Everybody waits: ${JSON.stringify(game.round.bout)}`);
 }
 
 /**
- * Half of all moves are odd, as those of people are, with a simple one when the rules refuse them. The bots and the table must cope with what that leaves behind.
+ * How often, from 0 to 1, a bot of the second level is the fool when both levels hold every other
+ * seat. Each deal is played twice with the seats swapped, so luck with the cards evens out.
+ */
+export function winShare(level: BotLevel, other: BotLevel, players: 2 | 4, deals: number): number {
+  let [won, lost] = [0, 0];
+  for (let deal = 0; deal < deals; deal++) {
+    for (const swap of [0, 1]) {
+      const random = seeded(deal);
+      const isOther = (seat: Seat) => (seat + swap) % 2 === 1;
+      let game = startGame({ ...DEFAULT_OPTIONS, players }, random);
+      while (game.round.bout) {
+        game = playOn(game, (view) =>
+          chooseAction(view, random, {
+            level: isOther(view.seat) ? other : level,
+            isHonest: true,
+          }),
+        );
+      }
+      const durak = game.results[0]?.durak ?? null;
+      if (durak === null) continue;
+      if (isOther(durak)) won += 1;
+      else lost += 1;
+    }
+  }
+  return won / (won + lost);
+}
+
+/**
+ * Half of all moves are odd, as those of people are, with a simple one when the rules refuse them.
+ * The bots and the table must cope with what that leaves behind.
  */
 export function chooseOddly(...[view, random]: Parameters<typeof chooseAction>): Action | null {
   if (!view.bout) return null;
@@ -111,7 +145,7 @@ export function chooseOddly(...[view, random]: Parameters<typeof chooseAction>):
     const action = pick(attempts);
     if (action && isAllowed(view, action)) return action;
   }
-  return hurriedAction(view);
+  return hurriedAction(view, random);
 }
 
 const isAllowed = (view: Parameters<typeof chooseAction>[0], action: Action) => {

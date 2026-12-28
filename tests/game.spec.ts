@@ -52,6 +52,8 @@ test('friends meet at a table by link, see its rules, and keep their seats after
   await friend.getByRole('button', { name: 'Mitspielen' }).click();
   await expect(page.getByText('Mara')).toBeVisible();
 
+  await friend.getByRole('radio', { name: 'Schwer' }).click();
+  await expect(page.getByRole('radio', { name: 'Schwer' })).toBeChecked();
   await page.getByRole('button', { name: 'Mit 3 Bots starten' }).click();
   for (const player of [page, friend]) {
     await expect(dock(player)).toBeVisible();
@@ -68,6 +70,8 @@ test('friends meet at a table by link, see its rules, and keep their seats after
 test('an attack is one rank, and the table explains what does not fit', async ({ page }) => {
   await sitDown(page, 'attack');
   await expect(hint(page)).toHaveText('Du greifst Erna an.');
+  const erna = page.getByRole('listitem').filter({ hasText: 'Erna' });
+  await expect(erna.getByLabel('4 Karten')).toBeVisible();
   await select(page, 'Kreuz 7', 'Pik 9');
   await expect(hint(page)).toHaveText('Du kannst nur gleiche Karten zusammen ausspielen.');
   await expect(button(page, 'Angreifen')).toBeDisabled();
