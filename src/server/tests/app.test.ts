@@ -1,0 +1,346 @@
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, mock, test } from 'node:test';
+import type { FastifyInstance } from 'fastify';
+import WebSocket from 'ws';
+import { chooseAction } from '../../game/bot';
+import { play } from '../../game/engine';
+import { DEFAULT_OPTIONS, type TableOptions } from '../../game/options';
+import { dueSeats } from '../../game/rules';
+import { id, ids, table } from '../../game/tests/testing';
+import type { Action } from '../../game/types';
+import { publicView } from '../../game/view';
+import {
+  CLOSE_UNKNOWN,
+  type ClientMessage,
+  type RoomView,
+  type ServerMessage,
+} from '../../shared/protocol';
+import { buildApp } from '../app';
+import { newRoomState, Room } from '../room';
+
+let directory: string;
+let app: FastifyInstance;
+let address: string;
+
+async function start(botDelayMs = 0) {
+  const webDirectory = join(directory, 'web');
+  mkdirSync(webDirectory, { recursive: true });
+  writeFileSync(join(webDirectory, 'index.html'), 'the page');
+  writeFileSync(join(webDirectory, 'icon.svg'), 'the icon');
+  app = await buildApp({ dataDirectory: join(directory, 'rooms'), webDirectory, botDelayMs });
+  address = await app.listen({ host: '127.0.0.1', port: 0 });
+}
+
+beforeEach(async () => {
+  directory = mkdtempSync(join(tmpdir(), 'durak-'));
+  await start();
+});
+afterEach(async () => {
+  await app.close();
+  rmSync(directory, { recursive: true });
+});
+
+async function post<T>(path: string, body: unknown): Promise<{ status: number; body: T }> {
+  const response = await fetch(address + path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const text = await response.text();
+  return { status: response.status, body: (text ? JSON.parse(text) : null) as T };
+}
+
+/** A player as the browser would be: it only knows what the server sent. */
+class Client {
+  readonly socket: WebSocket;
+  room: RoomView | null = null;
+  refusals: string[] = [];
+  onRoom: (room: RoomView) => void = () => {};
+  #waiting: { until: () => boolean; resolve: () => void }[] = [];
+
+  constructor(code: string, token: string) {
+    this.socket = new WebSocket(`${address.replace('http', 'ws')}/api/rooms/${code}/live`);
+    this.socket.on('open', () => this.send({ type: 'hello', token }));
+    this.socket.on('message', (data: Buffer) => {
+      const message = JSON.parse(data.toString()) as ServerMessage;
+      if (message.type === 'room') this.room = message.room;
+      else this.refusals.push(message.reason);
+      if (this.room && message.type === 'room') this.onRoom(this.room);
+      this.#waiting = this.#waiting.filter(({ until, resolve }) => {
+        if (!until()) return true;
+        resolve();
+        return false;
+      });
+    });
+  }
+
+  /** The table waits for this player and nobody else, so nothing changes until they move. */
+  get isAwaited(): boolean {
+    const { game, seat } = this.room ?? {};
+    const [due, ...others] = game ? dueSeats(game) : [];
+    return due !== undefined && due === seat && others.length === 0;
+  }
+
+  send(message: ClientMessage) {
+    this.socket.send(JSON.stringify(message));
+  }
+
+  play(action: Action) {
+    this.send({ type: 'play', bout: this.room?.game?.bout?.number ?? 0, action });
+  }
+
+  when(until: (client: Client) => boolean): Promise<void> {
+    if (until(this)) return Promise.resolve();
+    return new Promise((resolve) => this.#waiting.push({ until: () => until(this), resolve }));
+  }
+
+  /** Lets the bot logic decide, so a test can play whole rounds over the network. */
+  playAlone() {
+    this.onRoom = ({ game }) => {
+      const action = game && chooseAction(game, Math.random);
+      if (action) this.play(action);
+    };
+    if (this.room) this.onRoom(this.room);
+  }
+
+  close(): Promise<void> {
+    return new Promise((resolve) => {
+      this.socket.once('close', () => resolve());
+      this.socket.close();
+    });
+  }
+}
+
+async function open(options: Partial<TableOptions>, ...names: string[]) {
+  const [host = 'Anna', ...guests] = names;
+  const { body } = await post<{ code: string; token: string }>('/api/rooms', {
+    name: host,
+    options: { ...DEFAULT_OPTIONS, ...options },
+  });
+  const tokens = [body.token];
+  for (const name of guests) {
+    const joined = await post<{ token: string }>(`/api/rooms/${body.code}/players`, { name });
+    tokens.push(joined.body.token);
+  }
+  const clients = tokens.map((token) => new Client(body.code, token));
+  await Promise.all(clients.map((client) => client.when(({ room }) => room !== null)));
+  return { code: body.code, tokens, clients };
+}
+
+const [first, second] = [0, 1];
+const isOver = ({ room }: Client) => room?.game?.bout === null;
+
+for (const cheating of ['fair', 'anything'] as const) {
+  test(`two people and two bots play two rounds over the network (${cheating})`, async () => {
+    const { clients } = await open({ players: 4, cheating }, 'Anna', 'Ben');
+    clients[first]?.send({ type: 'start' });
+    for (const client of clients) client.playAlone();
+    await Promise.all(clients.map((client) => client.when(isOver)));
+    for (const client of clients) client.send({ type: 'ready' });
+    await Promise.all(clients.map((client) => client.when(({ room }) => room?.game?.round === 2)));
+    await Promise.all(clients.map((client) => client.when(isOver)));
+    assert.equal(clients[first]?.room?.game?.results.length, 2);
+  });
+}
+
+test('a player never receives the cards of another player', async () => {
+  const { clients } = await open({ players: 3 }, 'Anna', 'Ben', 'Cleo');
+  clients[first]?.send({ type: 'start' });
+  await Promise.all(clients.map((client) => client.when(({ room }) => room?.game != null)));
+  const [anna, ben] = clients.map((client) => client.room?.game);
+  assert.ok(anna && ben);
+  const visible = JSON.stringify({ ...anna, hand: [] });
+  for (const card of ben.hand) {
+    assert.ok(!visible.includes(`"id":${card.id},`), `card ${card.id} leaked`);
+  }
+});
+
+test('a running game survives a restart of the server', async () => {
+  const { code, tokens, clients } = await open({ players: 4 }, 'Anna');
+  const [anna] = clients;
+  anna?.send({ type: 'start' });
+  await anna?.when((client) => client.isAwaited);
+  const before = anna?.room?.game;
+  await app.close();
+  await start();
+  const back = new Client(code, tokens[first] ?? '');
+  await back.when(({ room }) => room?.game != null);
+  assert.deepEqual(back.room?.game, before);
+});
+
+test('a bot stands in for someone who is gone and steps back when they return', async () => {
+  const { code, tokens, clients } = await open({ players: 3 }, 'Anna', 'Ben');
+  const [anna, ben] = clients;
+  assert.ok(anna && ben);
+  anna.send({ type: 'start' });
+  await anna.when(({ room }) => room?.game != null);
+
+  anna.send({ type: 'standIn', seat: second });
+  await waitFor(() => anna.refusals.includes('playerIsHere'));
+  await ben.close();
+  await anna.when(({ room }) => room?.seats[second]?.connected === false);
+  anna.send({ type: 'standIn', seat: second });
+  await anna.when(({ room }) => room?.seats[second]?.standIn === true);
+
+  new Client(code, tokens[second] ?? '');
+  await anna.when(({ room }) => room?.seats[second]?.connected === true);
+  assert.equal(anna.room?.seats[second]?.standIn, false);
+});
+
+test('whoever leaves a running game is replaced by a bot, and a newcomer can take over', async () => {
+  const { code, clients } = await open({ players: 3 }, 'Anna', 'Ben', 'Cleo');
+  const [anna, ben] = clients;
+  assert.ok(anna && ben);
+  assert.equal((await post(`/api/rooms/${code}/players`, { name: 'Dora' })).status, 409);
+  anna.send({ type: 'start' });
+  ben.send({ type: 'leave' });
+  await anna.when(({ room }) => room?.seats[second]?.kind === 'bot');
+  assert.equal((await post(`/api/rooms/${code}/players`, { name: 'Dora' })).status, 201);
+  await anna.when(({ room }) => room?.seats[second]?.name === 'Dora');
+});
+
+test('moves against the rules, or for an attack that is over, are answered with the reason', async () => {
+  const { clients } = await open({ players: 3 }, 'Anna', 'Ben', 'Cleo');
+  clients[first]?.send({ type: 'start' });
+  await Promise.all(clients.map((client) => client.when(({ room }) => room?.game != null)));
+  const waiting = clients.find((client) => !client.isAwaited);
+  assert.ok(waiting);
+  waiting.play({ type: 'attack', cards: [waiting.room?.game?.hand[0]?.id ?? 0] });
+  await waitFor(() => waiting.refusals.length > 0);
+  waiting.send({ type: 'play', bout: 0, action: { type: 'take' } });
+  await waitFor(() => waiting.refusals.length > 1);
+  const isDefender = waiting.room?.game?.bout?.defender === waiting.room?.seat;
+  assert.deepEqual(waiting.refusals, [isDefender ? 'youDefend' : 'attackerFirst', 'tooLate']);
+});
+
+/** Three people in the middle of a game with 15 seconds to think, and a clock the test moves. */
+function withClock(hands: string[], run: (table: ClockedTable) => void, ...moves: Action[]) {
+  mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  const options: TableOptions = { ...DEFAULT_OPTIONS, clock: 15 };
+  const start = table({ hands, options });
+  const people = ['Anna', 'Ben', 'Cleo'];
+  const room = new Room(
+    {
+      ...newRoomState('BBBBB', options),
+      game: moves.reduce(
+        (game, move) => play(game, dueSeats(publicView(game))[0] ?? 0, move),
+        start,
+      ),
+      seats: people.map((name) => ({ kind: 'human', name, token: name, standIn: false })),
+    },
+    { botDelayMs: 1000, onChange: () => {}, onEmpty: () => {} },
+  );
+  try {
+    let latest: RoomView | null = null;
+    for (const name of people) {
+      room.connect(name, (message) => {
+        if (message.type === 'room') latest = message.room;
+      });
+    }
+    run({
+      wait: (ms) => mock.timers.tick(ms),
+      play: (name, action) => room.handle(name, { type: 'play', bout: 1, action }),
+      now: () => {
+        assert.ok(latest?.game?.bout);
+        const { plays, isTaking } = latest.game.bout;
+        const cards = plays.flatMap((entry) => entry.cards.map((card) => card.id));
+        return { cards, isTaking, msLeft: latest.msLeft };
+      },
+    });
+  } finally {
+    room.close();
+    mock.timers.reset();
+  }
+}
+
+interface ClockedTable {
+  wait: (ms: number) => void;
+  play: (name: string, action: Action) => void;
+  now: () => { cards: number[]; isTaking: boolean; msLeft: number | null };
+}
+
+test('when the time is up, the smallest card is played, and the next person gets their own time', () => {
+  withClock(['Kd Ks 6h', '9c Qd', '9s Jc'], ({ wait, now }) => {
+    wait(14_000);
+    assert.deepEqual(now().cards, []);
+    wait(1000);
+    assert.deepEqual(now(), { cards: ids('Kd'), isTaking: false, msLeft: 15_000 });
+    wait(15_000);
+    assert.equal(now().isTaking, true);
+  });
+});
+
+test('once the attacker is done, the others get the whole time to throw something in', () => {
+  const attack: Action = { type: 'attack', cards: ids('8c') };
+  const beat: Action = { type: 'beat', card: id('9c'), target: id('8c') };
+  withClock(
+    ['8c 7s', '9c Qd Kd', '9s Jc'],
+    ({ wait, play, now }) => {
+      wait(14_000);
+      play('Anna', { type: 'done', seen: 2 });
+      assert.equal(now().msLeft, 15_000);
+    },
+    attack,
+    beat,
+  );
+});
+
+test('nobody gets more time because somebody else is done sooner', () => {
+  withClock(
+    ['8c 7s', '9c Qd Kd', '9s Jc'],
+    ({ wait, play, now }) => {
+      wait(14_000);
+      play('Anna', { type: 'done', seen: 1 });
+      assert.equal(now().msLeft, 1000);
+    },
+    { type: 'attack', cards: ids('8c') },
+    { type: 'take' },
+  );
+});
+
+test('the level of the bots is shared by the table and survives a restart', async () => {
+  const { code, tokens, clients } = await open({}, 'Anna', 'Ben');
+  clients[first]?.send({ type: 'botLevel', level: 'hard' });
+  await clients[second]?.when(({ room }) => room?.botLevel === 'hard');
+  await app.close();
+  await start();
+  const back = new Client(code, tokens[first] ?? '');
+  await back.when(({ room }) => room?.botLevel === 'hard');
+});
+
+test('strangers and nonsense are turned away', async () => {
+  const { code } = await open({}, 'Anna');
+  const stranger = new Client(code, 'guess');
+  const closed = await new Promise<number>((resolve) => stranger.socket.once('close', resolve));
+  assert.equal(closed, CLOSE_UNKNOWN);
+  assert.equal((await fetch(`${address}/api/rooms/BBBBB`)).status, 404);
+  const create = (name: string, options: object) =>
+    post('/api/rooms', { name, options: { ...DEFAULT_OPTIONS, ...options } });
+  assert.equal((await create('', {})).status, 400);
+  assert.equal((await create('Anna', { players: 7 })).status, 400);
+  assert.equal((await create('Anna', { players: 5, deck: 24 })).status, 400);
+});
+
+test('the page answers at the root and at every table, and files stay files', async () => {
+  const read = async (path: string) => (await fetch(address + path)).text();
+  assert.equal(await read('/'), 'the page');
+  assert.equal(await read('/BCDFG'), 'the page');
+  assert.equal(await read('/bcdfg'), 'the page');
+  assert.equal(await read('/icon.svg'), 'the icon');
+  const elsewhere = await fetch(`${address}/admin`, { redirect: 'manual' });
+  assert.equal(elsewhere.headers.get('location'), '/');
+  assert.equal((await fetch(`${address}/api/nothing`)).status, 404);
+});
+
+test('the table closes when the last person leaves', async () => {
+  const { code, clients } = await open({}, 'Anna');
+  clients[first]?.send({ type: 'leave' });
+  await waitFor(async () => (await fetch(`${address}/api/rooms/${code}`)).status === 404);
+});
+
+async function waitFor(condition: () => boolean | Promise<boolean>): Promise<void> {
+  while (!(await condition())) await new Promise((resolve) => setTimeout(resolve, 10));
+}

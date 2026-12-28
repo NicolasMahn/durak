@@ -1,0 +1,95 @@
+.piles {
+  --card: clamp(44px, 7.4dvh, 62px);
+  display: grid;
+  grid-template-columns: calc(var(--card) * 1.78) minmax(0, 1fr) var(--card);
+  align-items: center;
+  gap: 14px;
+  padding: 6px 0;
+}
+
+.stock,
+.discard {
+  position: relative;
+  height: calc(var(--card) * 1.42);
+}
+
+/* As on a real table, the trump lies across under the stock. */
+.trump {
+  position: absolute;
+  top: 0;
+  left: calc(var(--card) * 0.57);
+  display: block;
+  transform: rotate(90deg);
+}
+
+.top {
+  position: relative;
+  display: block;
+  width: var(--card);
+  height: calc(var(--card) * 1.42);
+}
+
+.suit {
+  display: grid;
+  place-items: center;
+  width: var(--card);
+  height: calc(var(--card) * 1.2);
+  border-radius: 8px;
+  background: var(--paper);
+  font-size: calc(var(--card) * 0.62);
+}
+
+.discard {
+  opacity: 0.6;
+}
+
+.count {
+  position: absolute;
+  bottom: -7px;
+  left: calc(var(--card) / 2);
+  padding: 2px 8px;
+  border-radius: 9px;
+  background: var(--felt-deep);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+  transform: translateX(-50%);
+}
+
+.events {
+  min-width: 0;
+  color: var(--text-soft);
+  font-size: 13.5px;
+  line-height: 1.5;
+  list-style: none;
+}
+
+.events [data-latest='true'] {
+  color: var(--text);
+  font-weight: 600;
+}
+
+@media (min-width: 760px) and (min-height: 481px) {
+  .piles {
+    --card: 80px;
+  }
+
+  .events {
+    font-size: 15px;
+    text-align: center;
+  }
+}
+
+@media (max-height: 480px) and (min-width: 560px) {
+  .piles {
+    grid-template-columns: calc(var(--card) * 1.78) var(--card);
+    gap: 10px 14px;
+    width: 172px;
+  }
+
+  .events {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    font-size: 12.5px;
+  }
+}

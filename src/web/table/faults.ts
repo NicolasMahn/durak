@@ -1,0 +1,38 @@
+import type { Fault } from '../../game/rules';
+import type { RoomFault } from '../../shared/protocol';
+
+/** What to tell a player whose move is not allowed. */
+export const FAULT_TEXTS: Record<Fault | RoomFault, string> = {
+  roundIsOver: 'Die Runde ist vorbei.',
+  cardNotInHand: 'Diese Karte hast du nicht mehr.',
+  nothingChosen: 'Wähle zuerst eine Karte.',
+  youDefend: 'Du wirst gerade angegriffen.',
+  youDoNotDefend: 'Du wirst gerade nicht angegriffen.',
+  attackerFirst: 'Zuerst ist der Angreifer dran.',
+  onlyNeighbours: 'Hier dürfen nur die Nachbarn reinwerfen.',
+  youAreOut: 'Du bist schon raus.',
+  tooManyCards: 'Mehr Karten passen nicht in diesen Angriff.',
+  cardsDiffer: 'Du kannst nur gleiche Karten zusammen ausspielen.',
+  rankNotOnTable: 'So eine Karte liegt noch nicht auf dem Tisch.',
+  doesNotBeat: 'Damit kannst du nicht schlagen.',
+  cardIsGone: 'Die Karte liegt nicht mehr da.',
+  alreadyTaking: 'Du nimmst die Karten schon.',
+  nothingToTake: 'Es gibt gerade nichts zu nehmen.',
+  passingIsOff: 'An diesem Tisch wird nicht geschoben.',
+  alreadyBeating: 'Du hast schon geschlagen und kannst nicht mehr schieben.',
+  tooManyToPassOn: 'So viele Karten kann der Nächste nicht nehmen.',
+  notBeatenYet: 'Noch sind nicht alle Karten geschlagen.',
+  tooLate: 'Da war jemand schneller. Schau noch einmal hin.',
+  cheatingIsOff: 'Das ist an diesem Tisch nicht erlaubt.',
+  mustPlayFair: 'Du musst in dieser Runde ehrlich spielen.',
+  oneTrickPerAttack: 'Nur ein Trick pro Angriff.',
+  keepACard: 'Deine letzte Karte kannst du nicht verschwinden lassen.',
+  notAPlayer: 'Das geht bei diesem Spieler nicht.',
+  needsTrump: 'Dafür brauchst du eine Trumpfkarte.',
+  trumpIsGone: 'Der offene Trumpf ist schon gezogen.',
+  roomFull: 'Der Tisch ist voll.',
+  seatTaken: 'Der Platz ist schon besetzt.',
+  gameRunning: 'Das Spiel läuft schon.',
+  gameNotRunning: 'Das Spiel hat noch nicht begonnen.',
+  playerIsHere: 'Dieser Spieler ist noch da.',
+};

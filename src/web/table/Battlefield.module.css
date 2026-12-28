@@ -1,0 +1,48 @@
+.field {
+  --card: clamp(48px, 10.5dvh, 86px);
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-content: center;
+  justify-content: center;
+  gap: 14px 10px;
+  min-height: calc(var(--card) * 1.7);
+}
+
+/* Two rows of three read better than five cards and one below them. */
+.pair {
+  position: relative;
+  width: calc(var(--card) * 1.28);
+  height: calc(var(--card) * 1.66);
+}
+
+.card {
+  position: relative;
+  display: block;
+  border-radius: calc(var(--card) * 0.11);
+}
+
+.beat {
+  position: absolute;
+  top: calc(var(--card) * 0.22);
+  left: calc(var(--card) * 0.24);
+  transform: rotate(7deg);
+}
+
+.card[data-target='fair'] > * {
+  outline: 3px solid var(--brass);
+  outline-offset: 2px;
+}
+
+.card[data-target='sly'] > *,
+.card[data-suspect='true'] > * {
+  outline: 3px solid var(--sly);
+  outline-offset: 2px;
+}
+
+@media (max-width: 480px) {
+  .field {
+    max-width: calc(var(--card) * 1.28 * 3 + 21px);
+    margin: 0 auto;
+  }
+}

@@ -1,0 +1,220 @@
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { BROWSERS, TABLES } from './tables';
+
+const dock = (page: Page) => page.getByRole('region', { name: 'Deine Karten' });
+/** The cards that are not selected. */
+const hand = (page: Page) => dock(page).getByRole('button', { pressed: false });
+const hint = (page: Page) => dock(page).getByRole('status');
+const button = (page: Page, name: string | RegExp) =>
+  dock(page).getByRole('button', { name, exact: true });
+
+/** Sits down at a prepared table, where the player's token is the table's code. */
+async function sitDown(page: Page, name: keyof typeof TABLES) {
+  const browser = test.info().project.name as keyof typeof BROWSERS;
+  const code = BROWSERS[browser] + TABLES[name];
+  await page.addInitScript((key) => localStorage.setItem(`durak:table:${key}`, key), code);
+  await page.goto(`/${code}`);
+  await expect(dock(page)).toBeVisible();
+}
+
+/** Cards overlap, so a tap lands on the strip that is visible. */
+async function select(page: Page, ...cards: string[]) {
+  for (const card of cards) {
+    await hand(page)
+      .and(page.getByLabel(card, { exact: true }))
+      .click({ position: { x: 8, y: 20 } });
+  }
+}
+
+/** Moves a card with the pointer pressed, in steps like a finger does. */
+async function drag(page: Page, card: string, to: Locator) {
+  const from = await dock(page).getByRole('button', { name: card, exact: true }).boundingBox();
+  const target = await to.boundingBox();
+  if (!from || !target) throw new Error('Nothing to drag, or nowhere to go.');
+  await page.mouse.move(from.x + 10, from.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 8 });
+  await page.mouse.up();
+}
+
+test('friends meet at a table by link, see its rules, and keep their seats after a reload', async ({
+  page,
+  browser,
+}) => {
+  await page.goto('/');
+  await page.getByLabel('Dein Name').fill('Nicolas');
+  await page.getByRole('radio', { name: '5', exact: true }).click();
+  // Five players need more than 24 cards.
+  await expect(page.getByRole('radio', { name: '24' })).toBeDisabled();
+  await page.getByRole('radio', { name: '52' }).click();
+  await page.getByRole('radio', { name: 'Ohne Schieben' }).click();
+  await page.getByRole('radio', { name: 'Alle Tricks' }).click();
+  await page.getByRole('button', { name: /^alle werfen rein/ }).click();
+  await page.getByRole('radio', { name: 'Nur Nachbarn' }).click();
+  await page.getByRole('button', { name: 'Schließen' }).click();
+  await page.getByRole('button', { name: 'Tisch eröffnen' }).click();
+  await expect(page.getByText('Nicolas (du)')).toBeVisible();
+
+  const { viewport, userAgent, hasTouch, isMobile } = test.info().project.use;
+  const context = await browser.newContext({ viewport, userAgent, hasTouch, isMobile });
+  const friend = await context.newPage();
+  await friend.goto(page.url());
+  await expect(friend.getByText('Nicolas wartet auf dich.')).toBeVisible();
+  await expect(
+    friend.getByText(/Schummeln ist erlaubt.*52 Karten · ohne Schieben · nur Nachbarn/s),
+  ).toBeVisible();
+  await friend.getByLabel('Dein Name').fill('Mara');
+  await friend.getByRole('button', { name: 'Mitspielen' }).click();
+  await expect(page.getByText('Mara')).toBeVisible();
+
+  await friend.getByRole('radio', { name: 'Schwer' }).click();
+  await expect(page.getByRole('radio', { name: 'Schwer' })).toBeChecked();
+  await page.getByRole('button', { name: 'Mit 3 Bots starten' }).click();
+  for (const player of [page, friend]) {
+    await expect(dock(player)).toBeVisible();
+    await expect(hand(player)).not.toHaveCount(0);
+    // Everybody holds about six cards most of the time, so those have to fit side by side, also
+    // where they only just do.
+    await player.setViewportSize({ width: 390, height: 844 });
+    const tops = await dock(player)
+      .getByRole('button', { name: /^(Kreuz|Karo|Pik|Herz) / })
+      .evaluateAll((cards) => cards.map((card) => card.getBoundingClientRect().top));
+    expect(tops.length).toBeGreaterThanOrEqual(6);
+    expect(new Set(tops).size).toBe(1);
+  }
+  await friend.reload();
+  await expect(dock(friend)).toBeVisible();
+
+  await friend.close();
+  await page.getByRole('button', { name: 'Bot spielen lassen' }).click();
+  await expect(page.getByText('Mara ist nicht verbunden.')).toBeHidden();
+});
+
+test('an attack is one rank, and the table explains what does not fit', async ({ page }) => {
+  await sitDown(page, 'attack');
+  await expect(hint(page)).toHaveText('Du greifst Erna an.');
+  const erna = page.getByRole('listitem').filter({ hasText: 'Erna' });
+  await expect(erna.getByLabel('4 Karten')).toBeVisible();
+  await select(page, 'Kreuz 7', 'Pik 9');
+  await expect(hint(page)).toHaveText('Du kannst nur gleiche Karten zusammen ausspielen.');
+  await expect(button(page, 'Angreifen')).toBeDisabled();
+
+  await dock(page)
+    .getByRole('button', { name: 'Pik 9' })
+    .click({ position: { x: 8, y: 20 } });
+  await select(page, 'Karo 7');
+  await button(page, 'Angreifen').click();
+  await expect(page.getByRole('button', { name: /^Kreuz 7 von Nicolas/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Karo 7 von Nicolas/ })).toBeVisible();
+});
+
+test('the defender beats card by card, on the one they choose', async ({ page }) => {
+  await sitDown(page, 'defence');
+  await expect(hint(page)).toHaveText('Du wirst angegriffen.');
+  await select(page, 'Pik 6');
+  await expect(hint(page)).toHaveText('Damit kannst du nicht schlagen.');
+  await expect(button(page, 'Schlagen')).toBeDisabled();
+  await dock(page)
+    .getByRole('button', { name: 'Pik 6' })
+    .click({ position: { x: 8, y: 20 } });
+
+  await select(page, 'Karo 10');
+  await button(page, 'Schlagen').click();
+  await expect(page.getByLabel('Karo 10 auf Karo 8')).toBeVisible();
+  // A trump goes on the card that the player taps.
+  await select(page, 'Herz Dame');
+  await page.getByRole('button', { name: 'Kreuz 8 von Ben, offen' }).click();
+  // The table clears soon after the last card is beaten, so this looks at what stays.
+  await expect(page.getByText('Du hast alles geschlagen')).toBeVisible();
+});
+
+test('cards can be dragged onto the one they beat, and slide back if they do not', async ({
+  page,
+}) => {
+  await sitDown(page, 'dragging');
+  const open = page.getByRole('button', { name: 'Kreuz 8 von Ben, offen' });
+  await drag(page, 'Pik 6', open);
+  await expect(hint(page)).toHaveText('Damit kannst du nicht schlagen.');
+  await drag(page, 'Karo 10', page.getByRole('button', { name: 'Karo 8 von Ben, offen' }));
+  await expect(page.getByLabel('Karo 10 auf Karo 8')).toBeVisible();
+  await drag(page, 'Herz Dame', open);
+  await expect(page.getByText('Du hast alles geschlagen')).toBeVisible();
+});
+
+test('every turn has its own countdown', async ({ page }) => {
+  await sitDown(page, 'clock');
+  // Only the countdown runs for longer than a few seconds.
+  const elapsed = () =>
+    page.evaluate(() => {
+      const bar = document
+        .getAnimations()
+        .find(({ effect }) => Number(effect?.getTiming().duration) > 5000);
+      return Number(bar?.currentTime);
+    });
+  await expect.poll(elapsed).toBeGreaterThan(1500);
+  await select(page, 'Karo 9');
+  await button(page, 'Schlagen').click();
+  await expect(page.getByLabel('Karo 9 auf Karo 8')).toBeVisible();
+  expect(await elapsed()).toBeLessThan(1000);
+});
+
+test('a card dropped beside the attack passes it on', async ({ page }) => {
+  await sitDown(page, 'draggedPass');
+  await drag(page, 'Herz 8', page.getByRole('img', { name: /^Noch 12 Karten/ }));
+  await expect(page.getByLabel(/^Herz 8 von Nicolas/)).toBeVisible();
+});
+
+test('an attack can be passed on, or taken', async ({ page }) => {
+  await sitDown(page, 'passing');
+  await select(page, 'Herz 8');
+  await button(page, 'Schieben').click();
+  await expect(page.getByLabel(/^Herz 8 von Nicolas/)).toBeVisible();
+  await expect(page.getByLabel('verteidigt sich')).toBeVisible();
+});
+
+test('a wrong card is only played on purpose, and may be noticed', async ({ page }) => {
+  await sitDown(page, 'wrongCard');
+  await select(page, 'Karo 7');
+  await expect(hint(page)).toHaveText('Das ist gegen die Regeln. Vielleicht merkt es keiner.');
+  await button(page, 'Trotzdem schlagen').click();
+  await expect(
+    page.getByLabel('Karo 7 auf Kreuz 8').or(page.getByRole('alert')).first(),
+  ).toBeVisible();
+});
+
+test('pointing at a wrong card exposes whoever played it', async ({ page }) => {
+  await sitDown(page, 'suspicion');
+  await page.getByRole('button', { name: 'Karo 7 auf Kreuz 8' }).click();
+  await expect(hint(page)).toContainText('Hat Erna geschummelt?');
+  await button(page, 'Erwischt!').click();
+  await expect(page.getByRole('alert')).toHaveText('Du hast Erna beim Schummeln erwischt!');
+  await expect(page.getByLabel('muss ehrlich spielen')).toBeVisible();
+});
+
+test('a card disappears under the table, once per attack', async ({ page }) => {
+  await sitDown(page, 'tricks');
+  await select(page, 'Herz 6');
+  await button(page, 'Schummeln').click();
+  const tricks = page.getByRole('dialog', { name: 'Schummeln' });
+  await tricks.getByRole('button', { name: /^Gegen den Trumpf/ }).click();
+  await expect(hand(page).and(page.getByLabel('Herz Ass'))).toBeVisible();
+  await expect(page.getByRole('img', { name: 'Noch 12 Karten, Trumpf ist Herz 6' })).toBeVisible();
+
+  await button(page, 'Schummeln').click();
+  await expect(tricks).toContainText('Nur ein Trick pro Angriff.');
+});
+
+test('the last one with cards is the fool, and wears the cap in the next round', async ({
+  page,
+}) => {
+  await sitDown(page, 'lastCard');
+  await select(page, 'Kreuz 8');
+  await button(page, 'Angreifen').click();
+  const result = page.getByRole('dialog', { name: 'Ergebnis der Runde' });
+  await expect(result).toContainText('Erna ist der Durak!');
+  await expect(result.getByLabel('1 mal Durak')).toBeVisible();
+  await result.getByRole('button', { name: 'Noch eine Runde' }).click();
+  await expect(result).toBeHidden();
+  await expect(page.getByLabel('Durak der letzten Runde')).toBeVisible();
+  await expect(hand(page)).not.toHaveCount(0);
+});
