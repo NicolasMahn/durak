@@ -138,10 +138,20 @@ export function faultOf(view: PlayerView, action: Action): Fault | null {
     case 'accuse':
       if (view.options.cheating === 'fair') return 'cheatingIsOff';
       if (action.seat === seat || !bout.players.includes(action.seat)) return 'notAPlayer';
-      return action.card === null || playWith(bout.plays, action.card) >= 0 ? null : 'cardIsGone';
+      if (action.card !== null) return playWith(bout.plays, action.card) >= 0 ? null : 'cardIsGone';
+      return isExposed(view, action.seat) ? 'tooLate' : null;
     default:
       return trickFault(view, action);
   }
+}
+
+/** Whoever was caught has to play fair, so without a new find an accusation only came second. */
+function isExposed({ bout, caught, glimpses, trump }: PlayerView, seat: Seat): boolean {
+  const plays = bout?.plays ?? [];
+  const isGuilty =
+    glimpses.some((glimpse) => glimpse.seat === seat) ||
+    plays.some((entry, index) => entry.seat === seat && isWrongPlay(plays, index, trump.suit));
+  return caught.includes(seat) && !isGuilty;
 }
 
 /** Why a player cannot pass right now. */

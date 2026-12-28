@@ -301,6 +301,13 @@ test('tricks happen in secret and can be taken back until the next attack ends',
   assert.equal(nextAttack.round.bout?.number, 2);
 });
 
+test('an accusation that comes second costs nothing', () => {
+  const start = table({ hands: ['8c 10s 6h', '9c Kd', 'Ks 7c'], options: ANYTHING, stock: 12 });
+  const accusation: Action = { type: 'accuse', seat: 0, card: null };
+  const caught = after(start, [0, { type: 'hide', card: id('10s') }], [1, accusation]);
+  refuses('tooLate', caught, 2, accusation);
+});
+
 test('whoever only held a slipped card is out once it goes back', () => {
   const slipped = after(
     table({ hands: ['7c Kd', '8c', '9s Qh'], options: ANYTHING }),
