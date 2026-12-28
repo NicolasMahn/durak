@@ -29,3 +29,15 @@
 .card:nth-child(5) {
   --place: 4;
 }
+
+/* With the browser's own bars, a phone has little height left for the choices below. */
+@media (max-height: 760px) {
+  .fan {
+    --card: 54px;
+    height: 94px;
+  }
+
+  .card {
+    top: 12px;
+  }
+}

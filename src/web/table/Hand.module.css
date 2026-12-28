@@ -27,6 +27,34 @@
   height: var(--row);
   text-align: left;
   vertical-align: top;
+  cursor: grab;
+  /* A drag must move the card, not the page, and never select or save it. */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.slot[data-held] {
+  z-index: 10;
+  cursor: grabbing;
+}
+
+.slot[data-held] .travel {
+  scale: 1.12;
+}
+
+.slot[data-held] .travel > * {
+  filter: none;
+  box-shadow: var(--shadow-raised);
+}
+
+.slot[data-held='fair'] .travel > * {
+  outline: 3px solid var(--brass);
+}
+
+.slot[data-held='sly'] .travel > * {
+  outline: 3px solid var(--sly);
 }
 
 .lift,
@@ -44,7 +72,7 @@
   transition: filter 0.15s;
 }
 
-.slot[data-fits='false'][aria-pressed='false'] .travel > * {
+.slot[data-fits='false'][aria-pressed='false']:not([data-held]) .travel > * {
   filter: brightness(0.68);
 }
 

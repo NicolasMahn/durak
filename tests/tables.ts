@@ -19,6 +19,8 @@ export const TABLES = {
   tricks: 'JJJJ',
   lastCard: 'KKKK',
   clock: 'LLLL',
+  dragging: 'MMMM',
+  draggedPass: 'NNNN',
 } as const;
 
 const attack = (cards: string): Action => ({ type: 'attack', cards: ids(cards) });
@@ -30,21 +32,26 @@ const beat = (card: string, target: string): Action => ({
 
 const sly: Partial<TableOptions> = { cheating: 'anything' };
 
+const defence = () =>
+  play(
+    table({ hands: ['9c 10d Qh 6s', 'Kc Kd', '8c 8d Js'], attacker: 2, stock: 12 }),
+    2,
+    attack('8c 8d'),
+  );
+const passing = () =>
+  play(
+    table({ hands: ['8h 6s 7d', 'Kc Kd Ks', '8c Js'], attacker: 2, stock: 12 }),
+    2,
+    attack('8c'),
+  );
+
 /** Seat 0 is the person in the browser, the others are bots. */
 const GAMES: Record<keyof typeof TABLES, () => Game> = {
   attack: () => table({ hands: ['7c 7d 9s Qh', '8s 8h Jc Kd', '6s 6d 10s'], stock: 12 }),
-  defence: () =>
-    play(
-      table({ hands: ['9c 10d Qh 6s', 'Kc Kd', '8c 8d Js'], attacker: 2, stock: 12 }),
-      2,
-      attack('8c 8d'),
-    ),
-  passing: () =>
-    play(
-      table({ hands: ['8h 6s 7d', 'Kc Kd Ks', '8c Js'], attacker: 2, stock: 12 }),
-      2,
-      attack('8c'),
-    ),
+  defence,
+  dragging: defence,
+  passing,
+  draggedPass: passing,
   wrongCard: () =>
     play(
       table({ hands: ['6s 7d Kd', 'Kc Qd', '8c Js'], attacker: 2, stock: 12, options: sly }),

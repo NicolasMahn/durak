@@ -6,14 +6,22 @@ export const CHEATING_TEXTS: Record<Cheating, string> = {
   anything: 'Alle Tricks',
 };
 
+/** The rules that the start page does not show by themselves. */
+export function finerRules({ throwers, draw, clock }: TableOptions): string[] {
+  return [
+    throwers === 'all' ? 'alle werfen rein' : 'nur Nachbarn werfen rein',
+    draw ? 'Unentschieden möglich' : 'einer verliert immer',
+    clock ? `${clock} Sekunden Zeit` : 'ohne Zeitlimit',
+  ];
+}
+
 /** What a table agreed on in one line, except for how honest it is. */
-export function rulesSummary({ deck, passing, throwers, draw, clock }: TableOptions): string {
+export function rulesSummary(options: TableOptions): string {
+  const { deck, passing } = options;
   return [
     `${deck} Karten`,
     passing ? 'mit Schieben' : 'ohne Schieben',
-    throwers === 'all' ? 'alle werfen rein' : 'nur Nachbarn werfen rein',
-    draw ? 'Unentschieden möglich' : 'einer verliert immer',
-    ...(clock ? [`${clock} Sekunden Zeit`] : []),
+    ...finerRules(options),
   ].join(' · ');
 }
 

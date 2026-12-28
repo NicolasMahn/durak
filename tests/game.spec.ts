@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { BROWSERS, TABLES } from './tables';
 
 const dock = (page: Page) => page.getByRole('region', { name: 'Deine Karten' });
@@ -26,18 +26,31 @@ async function select(page: Page, ...cards: string[]) {
   }
 }
 
+/** Moves a card with the pointer pressed, in steps like a finger does. */
+async function drag(page: Page, card: string, to: Locator) {
+  const from = await dock(page).getByRole('button', { name: card, exact: true }).boundingBox();
+  const target = await to.boundingBox();
+  if (!from || !target) throw new Error('Nothing to drag, or nowhere to go.');
+  await page.mouse.move(from.x + 10, from.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 8 });
+  await page.mouse.up();
+}
+
 test('friends meet at a table by link, see its rules, and keep their seats after a reload', async ({
   page,
   browser,
 }) => {
   await page.goto('/');
   await page.getByLabel('Dein Name').fill('Nicolas');
-  await page.getByRole('radio', { name: '5' }).click();
-  await page.getByRole('radio', { name: 'Alle Tricks' }).click();
-  await page.getByRole('button', { name: /^36 Karten/ }).click();
+  await page.getByRole('radio', { name: '5', exact: true }).click();
   // Five players need more than 24 cards.
   await expect(page.getByRole('radio', { name: '24' })).toBeDisabled();
   await page.getByRole('radio', { name: '52' }).click();
+  await page.getByRole('radio', { name: 'Ohne Schieben' }).click();
+  await page.getByRole('radio', { name: 'Alle Tricks' }).click();
+  await page.getByRole('button', { name: /^alle werfen rein/ }).click();
+  await page.getByRole('radio', { name: 'Nur Nachbarn' }).click();
   await page.getByRole('button', { name: 'Schließen' }).click();
   await page.getByRole('button', { name: 'Tisch eröffnen' }).click();
   await expect(page.getByText('Nicolas (du)')).toBeVisible();
@@ -47,7 +60,9 @@ test('friends meet at a table by link, see its rules, and keep their seats after
   const friend = await context.newPage();
   await friend.goto(page.url());
   await expect(friend.getByText('Nicolas wartet auf dich.')).toBeVisible();
-  await expect(friend.getByText(/Schummeln ist erlaubt.*52 Karten/s)).toBeVisible();
+  await expect(
+    friend.getByText(/Schummeln ist erlaubt.*52 Karten · ohne Schieben · nur Nachbarn/s),
+  ).toBeVisible();
   await friend.getByLabel('Dein Name').fill('Mara');
   await friend.getByRole('button', { name: 'Mitspielen' }).click();
   await expect(page.getByText('Mara')).toBeVisible();
@@ -111,6 +126,25 @@ test('the defender beats card by card, on the one they choose', async ({ page })
   await page.getByRole('button', { name: 'Kreuz 8 von Ben, offen' }).click();
   // The table clears soon after the last card is beaten, so this looks at what stays.
   await expect(page.getByText('Du hast alles geschlagen')).toBeVisible();
+});
+
+test('cards can be dragged onto the one they beat, and slide back if they do not', async ({
+  page,
+}) => {
+  await sitDown(page, 'dragging');
+  const open = page.getByRole('button', { name: 'Kreuz 8 von Ben, offen' });
+  await drag(page, 'Pik 6', open);
+  await expect(hint(page)).toHaveText('Damit kannst du nicht schlagen.');
+  await drag(page, 'Karo 10', page.getByRole('button', { name: 'Karo 8 von Ben, offen' }));
+  await expect(page.getByLabel('Karo 10 auf Karo 8')).toBeVisible();
+  await drag(page, 'Herz Dame', open);
+  await expect(page.getByText('Du hast alles geschlagen')).toBeVisible();
+});
+
+test('a card dropped beside the attack passes it on', async ({ page }) => {
+  await sitDown(page, 'draggedPass');
+  await drag(page, 'Herz 8', page.getByRole('img', { name: /^Noch 12 Karten/ }));
+  await expect(page.getByLabel(/^Herz 8 von Nicolas/)).toBeVisible();
 });
 
 test('an attack can be passed on, or taken', async ({ page }) => {

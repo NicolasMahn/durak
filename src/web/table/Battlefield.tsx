@@ -10,7 +10,7 @@ interface Props {
   view: PlayerView;
   seats: readonly (SeatView | null)[];
   /** The open card that the selected one would go on. */
-  target: number | null;
+  target: { card: number; isCheat: boolean } | null;
   suspect: number | null;
   /** What a tap on a card does, or null when it does nothing. */
   onCard: (card: Card, isOpen: boolean) => (() => void) | null;
@@ -28,7 +28,8 @@ export function Battlefield({ view, seats, target, suspect, onCard }: Props) {
             card={attack}
             label={`${cardName(attack)} von ${nameOf(seats, attacker)}${beat ? '' : ', offen'}`}
             from={attacker}
-            isTarget={attack.id === target}
+            isOpen={!beat}
+            target={attack.id === target?.card ? (target.isCheat ? 'sly' : 'fair') : undefined}
             isSuspect={attack.id === suspect}
             onTap={onCard(attack, !beat)}
           />
@@ -53,14 +54,16 @@ function TableCard({
   card,
   label,
   from,
-  isTarget = false,
+  isOpen = false,
+  target,
   isSuspect,
   onTap,
 }: {
   card: Card;
   label: string;
   from: number;
-  isTarget?: boolean;
+  isOpen?: boolean;
+  target?: 'fair' | 'sly' | undefined;
   isSuspect: boolean;
   onTap: (() => void) | null;
 }) {
@@ -70,7 +73,8 @@ function TableCard({
       className={styles.card}
       disabled={!onTap}
       aria-label={label}
-      data-target={isTarget}
+      data-open={isOpen}
+      data-target={target}
       data-suspect={isSuspect}
       data-card={card.id}
       data-from={`seat-${from}`}

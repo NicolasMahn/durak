@@ -10,7 +10,7 @@ import { Choice } from '../ui/Choice';
 import { Sheet } from '../ui/Sheet';
 import { CardFan } from './CardFan';
 import styles from './lobby.module.css';
-import { CHEATING_TEXTS, rulesSummary } from './optionTexts';
+import { CHEATING_TEXTS, finerRules } from './optionTexts';
 import { RuleChoices } from './RuleChoices';
 
 interface Props {
@@ -74,6 +74,26 @@ export function Home({ onSeated }: Props) {
           onChange={(players) => change({ players })}
         />
         <Choice
+          label="Karten"
+          isLabelled
+          value={options.deck}
+          choices={DECK_SIZES.map((deck) => ({
+            value: deck,
+            text: String(deck),
+            isDisabled: !hasEnoughCards({ players: options.players, deck }),
+          }))}
+          onChange={(deck) => change({ deck })}
+        />
+        <Choice
+          label="Schieben"
+          value={options.passing}
+          choices={[
+            { value: true, text: 'Mit Schieben' },
+            { value: false, text: 'Ohne Schieben' },
+          ]}
+          onChange={(passing) => change({ passing })}
+        />
+        <Choice
           label="Schummeln"
           value={options.cheating}
           choices={CHEATING.map((cheating) => ({
@@ -84,7 +104,7 @@ export function Home({ onSeated }: Props) {
         />
         <button type="button" className={styles.summary} onClick={() => setChoosing(true)}>
           <SlidersHorizontal size={18} aria-hidden="true" />
-          {rulesSummary(options)}
+          {finerRules(options).join(' · ')}
         </button>
         <Button tone="primary" type="submit" disabled={isBusy || name.trim() === ''}>
           Tisch eröffnen
@@ -126,7 +146,7 @@ export function Home({ onSeated }: Props) {
       )}
 
       {isChoosing && (
-        <Sheet label="Regeln am Tisch" onClose={() => setChoosing(false)}>
+        <Sheet label="Weitere Regeln" onClose={() => setChoosing(false)}>
           <RuleChoices options={options} onChange={change} />
         </Sheet>
       )}

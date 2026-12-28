@@ -1,5 +1,5 @@
 import { BookOpen, LogOut, Menu, VenetianMask } from 'lucide-react';
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { Card } from '../../game/cards';
 import type { Seat } from '../../game/options';
 import { dueSeats, openCards, playWith } from '../../game/rules';
@@ -16,10 +16,11 @@ import { hintFor } from './hint';
 import {
   attackOption,
   beatOption,
+  dropOption,
   fittingCards,
+  isFair,
   optionFor,
   passOption,
-  targetFor,
   type Option,
 } from './moves';
 import { Piles } from './Piles';
@@ -30,6 +31,7 @@ import { Seats } from './Seats';
 import styles from './Table.module.css';
 import { Tally } from './Tally';
 import { Tricks } from './Tricks';
+import { useCardDrag } from './useCardDrag';
 import { Verdict } from './Verdict';
 
 interface Props {
@@ -94,7 +96,25 @@ export function Table({ room, game, refusal, isWaiting, send, onLeave }: Props) 
   const fitting = fittingCards(game, selected);
   const considered = isDefender ? preferred(beat, pass, canPassOn, single !== null) : attack;
   const canConsider = selected.length > 0 && (isDefender ? isAttacked : fitting !== null);
-  const target = isAttacked && single && beat.fault === null ? targetFor(game, single) : null;
+
+  const felt = useRef<HTMLDivElement>(null);
+  /** A selected card brings the others that are selected with it. */
+  const carriedWith = (card: Card) => (chosen.has(card.id) ? selected : [card]);
+  const { held, gripOn } = useCardDrag(felt, (card, onto) => {
+    const cards = carriedWith(card);
+    const option = dropOption(game, cards, onto);
+    if (option.fault === null && !isWaiting) {
+      act(option.action);
+      return true;
+    }
+    // Selected, the card gets the hint to explain what is wrong.
+    setSuspicion(null);
+    setChosen(new Set(cards.map(({ id }) => id)));
+    return false;
+  });
+  const drop =
+    held?.isOnTable && !isWaiting ? dropOption(game, carriedWith(held.card), held.onto) : null;
+  const target = targetOf(drop ?? (isAttacked && single && !held ? beat : null));
 
   const mayAccuse = options.cheating !== 'fair' && isPlaying;
   const suspect = suspicion && isStillThere(game, suspicion) ? suspicion : null;
@@ -154,7 +174,7 @@ export function Table({ room, game, refusal, isWaiting, send, onLeave }: Props) 
         </button>
       </header>
 
-      <div className={styles.felt}>
+      <div ref={felt} className={styles.felt}>
         <Piles view={game} seats={room.seats} />
         {game.peeked && (
           <div className={styles.peeked}>
@@ -167,7 +187,7 @@ export function Table({ room, game, refusal, isWaiting, send, onLeave }: Props) 
         <Battlefield
           view={game}
           seats={room.seats}
-          target={target?.id ?? null}
+          target={target}
           suspect={suspect?.card ?? null}
           onCard={onCard}
         />
@@ -220,6 +240,13 @@ export function Table({ room, game, refusal, isWaiting, send, onLeave }: Props) 
             selected={chosen}
             fitting={fitting}
             onToggle={toggle}
+            gripOn={gripOn}
+            held={
+              held && {
+                card: held.card.id,
+                drop: drop?.fault !== null ? 'nothing' : drop.isCheat ? 'sly' : 'fair',
+              }
+            }
           />
         </div>
         <div className={styles.actions}>
@@ -297,9 +324,14 @@ export function Table({ room, game, refusal, isWaiting, send, onLeave }: Props) 
 
 /** The defender's move to explain: the one that works, and beating a card before passing it on. */
 function preferred(beat: Option, pass: Option, canPassOn: boolean, isSingle: boolean): Option {
-  const isFine = ({ fault, isCheat }: Option) => fault === null && !isCheat;
-  if (canPassOn && (!isSingle || (!isFine(beat) && isFine(pass)))) return pass;
+  if (canPassOn && (!isSingle || (!isFair(beat) && isFair(pass)))) return pass;
   return beat;
+}
+
+/** The card on the table that a move would beat. */
+function targetOf(option: Option | null): { card: number; isCheat: boolean } | null {
+  if (option?.fault !== null || option.action.type !== 'beat') return null;
+  return { card: option.action.target, isCheat: option.isCheat };
 }
 
 function isStillThere({ bout }: PlayerView, { seat, card }: Suspect): boolean {

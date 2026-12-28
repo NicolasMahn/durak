@@ -49,7 +49,8 @@ function moveCards(cards: Map<string, DOMRect>, places: Map<string, DOMRect>, or
     // A fanned hand is as tall as a card but much wider, so only the height tells the size.
     const scale = from.height / to.height;
     // Cards that only shift a little inside the hand need no journey.
-    if (Math.hypot(x, y) < to.width) continue;
+    const isInHand = element.closest('[data-hand]') !== null;
+    if (Math.hypot(x, y) < (isInHand ? to.width : 1)) continue;
     element.animate(
       [
         { transform: `translate(${x}px, ${y}px) scale(${scale})`, zIndex: 5 },

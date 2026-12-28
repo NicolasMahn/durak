@@ -29,11 +29,12 @@
   transform: rotate(7deg);
 }
 
-.card[data-target='true'] > * {
+.card[data-target='fair'] > * {
   outline: 3px solid var(--brass);
   outline-offset: 2px;
 }
 
+.card[data-target='sly'] > *,
 .card[data-suspect='true'] > * {
   outline: 3px solid var(--sly);
   outline-offset: 2px;

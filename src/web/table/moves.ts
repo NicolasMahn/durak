@@ -27,7 +27,7 @@ export function passOption(view: PlayerView, selected: readonly Card[]): Option 
 }
 
 /** The open card that a selected one goes on: the one it beats, or any for somebody who cheats. */
-export function targetFor(view: PlayerView, card: Card): Card | null {
+function targetFor(view: PlayerView, card: Card): Card | null {
   const open = openCards(view.bout?.plays ?? []);
   return open.find((other) => beats(card, other, view.trump.suit)) ?? open[0] ?? null;
 }
@@ -37,6 +37,26 @@ export function beatOption(view: PlayerView, selected: readonly Card[]): Option 
   const target = card ? targetFor(view, card) : null;
   if (!card) return { action: { type: 'take' }, fault: 'nothingChosen', isCheat: false };
   return optionFor(view, { type: 'beat', card: card.id, target: target?.id ?? -1 });
+}
+
+/** The move for cards that were dropped on an open card, or beside all of them. */
+export function dropOption(view: PlayerView, cards: readonly Card[], onto: number | null): Option {
+  if (view.seat !== view.bout?.defender) return attackOption(view, cards);
+  const [card] = cards;
+  const beat =
+    onto !== null && card && cards.length === 1
+      ? optionFor(view, { type: 'beat', card: card.id, target: onto })
+      : beatOption(view, cards);
+  const pass = passOption(view, cards);
+  const [first, second] = onto === null ? [pass, beat] : [beat, pass];
+  if (isFair(first)) return first;
+  if (isFair(second)) return second;
+  // Without a fair move it counts as beating, unless only passing it on can be tried.
+  return beat.fault !== null && pass.fault === null ? pass : beat;
+}
+
+export function isFair({ fault, isCheat }: Option): boolean {
+  return fault === null && !isCheat;
 }
 
 /** Which cards follow the rules right now, or null when the player cannot play any anyway. */
