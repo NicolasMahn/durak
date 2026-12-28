@@ -160,6 +160,10 @@ export class Room {
   }
 
   /** Carries out what a player asked for. Throws a RoomError or RuleError if it is not allowed. */
+  hasPlayer(token: string): boolean {
+    return this.#seatOf(token) !== null;
+  }
+
   handle(token: string, id: string, message: PlayerMessage): void {
     const seat = this.#seatOf(token);
     const occupant = seat === null ? null : this.#state.seats[seat];
@@ -174,7 +178,7 @@ export class Room {
         this.#start();
         break;
       case 'play':
-        if (message.bout !== this.#state.game?.round.bout?.number) throw new RuleError('tooLate');
+        if (this.#isLate(message)) throw new RuleError('tooLate');
         this.#play(seat, message.action);
         break;
       case 'ready':
@@ -254,6 +258,12 @@ export class Room {
       throw new RoomError('playerIsHere');
     }
     occupant.standIn = true;
+  }
+
+  #isLate({ round, bout, isOpening }: PlayerMessage & { type: 'play' }): boolean {
+    const now = this.#state.game?.round;
+    if (now?.number !== round || now.bout?.number !== bout) return true;
+    return isOpening && now.bout.plays.length > 0;
   }
 
   #leave(seat: Seat, token: string): void {

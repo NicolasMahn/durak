@@ -31,6 +31,7 @@ export function Join({ code, onSeated, onHome }: Props) {
     const load = async () => {
       const found = await invitationTo(code);
       if (!isCurrent) return;
+      setFailed(found === 'unreachable');
       if (found === 'unreachable') timer = window.setTimeout(() => void load(), RETRY_MS);
       else setInvitation(found === 'refused' ? 'missing' : found);
     };
@@ -41,7 +42,11 @@ export function Join({ code, onSeated, onHome }: Props) {
     };
   }, [code, invitation]);
 
-  if (invitation === 'loading') return <Notice>Kein Netz, ich versuche es weiter …</Notice>;
+  if (invitation === 'loading') {
+    return (
+      <Notice>{hasFailed ? 'Kein Netz, ich versuche es weiter …' : 'Ich verbinde dich …'}</Notice>
+    );
+  }
 
   const join = async () => {
     setBusy(true);

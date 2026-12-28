@@ -24,9 +24,14 @@ export function lastTable(): string | null {
   return localStorage.getItem(LAST_TABLE);
 }
 
+/** Stops the start page from offering the table, while its seat may still be taken. */
+export function forgetLastTable(code: string): void {
+  if (lastTable() === code) localStorage.removeItem(LAST_TABLE);
+}
+
 export function forgetSeat(code: string): void {
   localStorage.removeItem(tokenKey(code));
-  if (lastTable() === code) localStorage.removeItem(LAST_TABLE);
+  forgetLastTable(code);
 }
 
 export function rememberOptions(options: TableOptions): void {

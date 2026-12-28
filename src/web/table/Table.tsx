@@ -74,7 +74,8 @@ export function Table({ room, game, refusal, isWaiting, send, onLeave }: Props) 
 
   const act = (action: Action) => {
     if (!bout) return;
-    send({ type: 'play', bout: bout.number, action });
+    const isOpening = action.type === 'attack' && plays.length === 0;
+    send({ type: 'play', round: game.round, bout: bout.number, isOpening, action });
     setChosen(NOTHING);
     setSuspicion(null);
     setSheet(null);

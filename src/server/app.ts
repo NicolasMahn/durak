@@ -126,14 +126,17 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
         player = { token: message.token, disconnect };
         return answer(null);
       }
-      if (!room || !player) return socket.close(CLOSE_UNKNOWN);
+      // Somebody may have left in another tab, or before they came back here.
+      if (!player || !room?.hasPlayer(player.token)) return socket.close(CLOSE_UNKNOWN);
       if (message.type === 'ping') return answer(null);
       try {
         room.handle(player.token, id, message);
         answer(null);
       } catch (error) {
-        if (!(error instanceof RuleError || error instanceof RoomError)) throw error;
-        answer(error.fault);
+        if (error instanceof RuleError || error instanceof RoomError) return answer(error.fault);
+        app.log.error(error);
+        // Without an answer the browser would send the same request again and again.
+        answer(null);
       }
     });
   });

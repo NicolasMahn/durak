@@ -2,7 +2,7 @@ import { useCallback, useState, useSyncExternalStore } from 'react';
 import { ROOM_CODE } from '../shared/protocol';
 import { Home } from './lobby/Home';
 import { Join } from './lobby/Join';
-import { forgetSeat, rememberedToken, rememberSeat } from './memory';
+import { forgetLastTable, forgetSeat, rememberedToken, rememberSeat } from './memory';
 import { Room } from './Room';
 
 function subscribeToAddress(listener: () => void) {
@@ -28,20 +28,17 @@ function enter(code: string, token: string, name: string) {
 
 function Table({ code }: { code: string }) {
   const [token, setToken] = useState(() => rememberedToken(code));
-  const leave = useCallback(
-    (hasGivenUpSeat: boolean) => {
-      // Without a connection the seat is still taken, and only this browser can come back to it.
-      if (hasGivenUpSeat) forgetSeat(code);
-      goTo('/');
-    },
-    [code],
-  );
   const loseSeat = useCallback(() => {
     forgetSeat(code);
     setToken(null);
   }, [code]);
 
-  if (token) return <Room code={code} token={token} onLeave={leave} onUnknown={loseSeat} />;
+  const leave = () => {
+    forgetLastTable(code);
+    goTo('/');
+  };
+
+  if (token) return <Room code={code} token={token} onLeave={leave} onSeatLost={loseSeat} />;
   return (
     <Join
       code={code}

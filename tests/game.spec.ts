@@ -15,6 +15,7 @@ async function sitDown(page: Page, name: keyof typeof TABLES) {
   await page.addInitScript((key) => localStorage.setItem(`durak:table:${key}`, key), code);
   await page.goto(`/${code}`);
   await expect(dock(page)).toBeVisible();
+  return code;
 }
 
 /** Cards overlap, so a tap lands on the strip that is visible. */
@@ -172,30 +173,74 @@ test('an attack can be passed on, or taken', async ({ page }) => {
   await expect(page.getByLabel('verteidigt sich')).toBeVisible();
 });
 
-test('a move on a dead connection arrives once there is a new one', async ({ page }) => {
-  let isDead = false;
+/** A line that can go dead, and a clock that a test can move, so nobody has to wait for it. */
+async function unsteadyLine(page: Page) {
+  const line = { isDead: false };
   await page.routeWebSocket(/live$/, (browser) => {
     const server = browser.connectToServer();
     // A phone that lost its network gets no error. Nothing arrives any more, that is all.
     let isSilent = false;
     const relay = (send: (data: string | Buffer) => void) => (data: string | Buffer) => {
-      isSilent ||= isDead;
+      isSilent ||= line.isDead;
       if (!isSilent) send(data);
     };
     browser.onMessage(relay((data) => server.send(data)));
     server.onMessage(relay((data) => browser.send(data)));
   });
   await page.clock.install();
+  return line;
+}
+
+test('a move on a dead connection arrives once there is a new one', async ({ page }) => {
+  const line = await unsteadyLine(page);
   await sitDown(page, 'deadLine');
-  isDead = true;
+  line.isDead = true;
   await drag(page, 'Pik 9', page.getByRole('img', { name: /^Noch 12 Karten/ }));
   await expect(page.getByText('Langsames Netz, dein Zug ist unterwegs …')).toBeVisible();
+
+  // The card waits where it was dropped, even if somebody impatient touches it.
+  const card = dock(page).getByRole('button', { name: 'Pik 9' }).locator('[data-card]');
+  const place = await card.boundingBox();
+  if (!place) throw new Error('The card is gone.');
+  await page.mouse.click(place.x + place.width / 2, place.y + place.height / 2);
+  await page.clock.runFor(500);
+  expect(await card.boundingBox()).toEqual(place);
+
   await page.clock.fastForward(5000);
   await expect(page.getByText('Kein Netz. Dein Zug kommt noch an.')).toBeVisible();
-  isDead = false;
+  line.isDead = false;
   await page.clock.fastForward(10_000);
   await expect(page.getByLabel(/^Pik 9 von Nicolas/)).toBeVisible();
   await expect(page.getByText(/Netz/)).toBeHidden();
+});
+
+test('a dead connection is noticed within eight seconds, without a move', async ({ page }) => {
+  const line = await unsteadyLine(page);
+  await sitDown(page, 'quietLine');
+  line.isDead = true;
+  await page.clock.runFor(8000);
+  await expect(page.getByText('Kein Netz, ich versuche es weiter …')).toBeVisible();
+});
+
+test('leaving over a dead connection still gives the seat back', async ({ page }) => {
+  const line = await unsteadyLine(page);
+  const code = await sitDown(page, 'leaving');
+  line.isDead = true;
+  await page.getByRole('button', { name: 'Spielstand und Regeln' }).click();
+  await page.getByRole('button', { name: 'Tisch verlassen' }).click();
+  await page
+    .getByRole('dialog', { name: 'Tisch verlassen' })
+    .getByRole('button', { name: 'Tisch verlassen' })
+    .click();
+  await expect(page.getByRole('button', { name: 'Tisch eröffnen' })).toBeVisible();
+
+  line.isDead = false;
+  await page.clock.runFor(8000);
+  const token = () => page.evaluate((key) => localStorage.getItem(`durak:table:${key}`), code);
+  await expect.poll(token).toBeNull();
+  await page.goto(`/${code}`);
+  // Only bots were left, so the server closed the table.
+  await expect(page.getByText(`Tisch ${code} gibt es nicht mehr.`)).toBeVisible();
 });
 
 test('an invitation waits for a connection instead of saying that the table is gone', async ({

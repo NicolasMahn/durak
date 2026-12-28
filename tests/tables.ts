@@ -22,6 +22,8 @@ export const TABLES = {
   dragging: 'MMMM',
   draggedPass: 'NNNN',
   deadLine: 'PPPP',
+  quietLine: 'QQQQ',
+  leaving: 'RRRR',
 } as const;
 
 const attack = (cards: string): Action => ({ type: 'attack', cards: ids(cards) });
@@ -39,6 +41,7 @@ const defence = () =>
     2,
     attack('8c 8d'),
   );
+const opening = () => table({ hands: ['7c 9s Qh', '8s 8h Jc Kd', '6s 6d 10s'], stock: 12 });
 const passing = () =>
   play(
     table({ hands: ['8h 6s 7d', 'Kc Kd Ks', '8c Js'], attacker: 2, stock: 12 }),
@@ -49,7 +52,9 @@ const passing = () =>
 /** Seat 0 is the person in the browser, the others are bots. */
 const GAMES: Record<keyof typeof TABLES, () => Game> = {
   attack: () => table({ hands: ['7c 7d 9s Qh', '8s 8h Jc Kd', '6s 6d 10s'], stock: 12 }),
-  deadLine: () => table({ hands: ['7c 9s Qh', '8s 8h Jc Kd', '6s 6d 10s'], stock: 12 }),
+  deadLine: opening,
+  quietLine: opening,
+  leaving: opening,
   defence,
   dragging: defence,
   passing,

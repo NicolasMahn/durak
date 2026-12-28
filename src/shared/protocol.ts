@@ -20,8 +20,11 @@ export type ClientMessage = { type: 'hello'; token: string } | { type: 'ping' } 
 export type PlayerMessage =
   | { type: 'sit'; seat: Seat }
   | { type: 'start' }
-  /** `bout` is the attack the player was looking at. A move never counts for a later one. */
-  | { type: 'play'; bout: number; action: Action }
+  /**
+   * `round` and `bout` say which attack the player was looking at, and `isOpening` that they saw no
+   * card in it yet. A move that arrives late never counts for something else.
+   */
+  | { type: 'play'; round: number; bout: number; isOpening: boolean; action: Action }
   | { type: 'ready' }
   | { type: 'standIn'; seat: Seat }
   | { type: 'botLevel'; level: BotLevel }

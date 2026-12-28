@@ -8,7 +8,7 @@ import {
 } from '../shared/protocol';
 
 export interface ConnectionState {
-  status: 'connecting' | 'open' | 'lost' | 'unknown';
+  status: 'connecting' | 'open' | 'lost';
   room: RoomView | null;
   /** The server's answer to the last move, if it refused it. */
   refusal: Refusal | null;
@@ -26,7 +26,7 @@ const RETRY_MS = [300, 1000, 2000, 4000];
  */
 const PATIENCE_MS = [4000, 5000, 8000, 12_000];
 /** How often a quiet connection has to show that it still works. */
-const PING_MS = 10_000;
+const PING_MS = 4000;
 
 const step = (steps: readonly number[], count: number) => steps[Math.min(count, steps.length - 1)];
 
@@ -35,6 +35,7 @@ export class RoomConnection {
   readonly #url: string;
   readonly #token: string;
   readonly #present: Present;
+  readonly #onSeatLost: () => void;
   readonly #listeners = new Set<() => void>();
   #state: ConnectionState = {
     status: 'connecting',
@@ -49,37 +50,41 @@ export class RoomConnection {
   /** The one thing that happens next if the server stays silent. */
   #timer: number | undefined;
 
-  constructor(code: string, token: string, present: Present) {
+  constructor(code: string, token: string, present: Present, onSeatLost: () => void) {
     const { protocol, host } = window.location;
     this.#url = `${protocol === 'https:' ? 'wss' : 'ws'}://${host}/api/rooms/${code}/live`;
     this.#token = token;
     this.#present = present;
+    this.#onSeatLost = onSeatLost;
   }
 
-  /** Connects for as long as somebody listens. */
+  /** Connects for as long as somebody listens, and until the server knows that they left. */
   readonly subscribe = (listener: () => void): (() => void) => {
     if (this.#listeners.size === 0) this.#open();
     this.#listeners.add(listener);
     return () => {
       this.#listeners.delete(listener);
-      if (this.#listeners.size === 0) this.#close();
+      if (this.#listeners.size === 0 && !this.#isLeaving) this.#close();
     };
   };
 
   readonly current = (): ConnectionState => this.#state;
 
-  /** Returns whether there is a connection to send it on. Otherwise it waits for the next one. */
-  readonly send = (message: PlayerMessage): boolean => {
+  /** Without a connection the message waits for the next one. */
+  readonly send = (message: PlayerMessage): void => {
     const request = { id: crypto.randomUUID(), message };
     this.#unanswered.push(request);
     this.#update(message.type === 'play' ? { refusal: null } : {});
     const socket = this.#socket;
-    if (socket?.readyState !== WebSocket.OPEN) return false;
+    if (socket?.readyState !== WebSocket.OPEN) return;
     socket.send(JSON.stringify(request));
     // Older requests are already being waited for.
     if (this.#unanswered.length === 1) this.#expectAnswer();
-    return true;
   };
+
+  get #isLeaving(): boolean {
+    return this.#unanswered.some(({ message }) => message.type === 'leave');
+  }
 
   #open(): void {
     document.addEventListener('visibilitychange', this.#onVisible);
@@ -102,13 +107,11 @@ export class RoomConnection {
   };
 
   readonly #reconnect = () => {
-    if (this.#state.status === 'unknown') return;
     this.#drop();
     this.#connect();
   };
 
   readonly #giveUp = () => {
-    if (this.#state.status === 'unknown') return;
     this.#drop();
     this.#retry();
   };
@@ -144,32 +147,46 @@ export class RoomConnection {
     };
     socket.onmessage = ({ data }: MessageEvent<string>) => {
       if (this.#socket !== socket) return;
-      this.#receive(JSON.parse(data) as ServerMessage);
-      if (this.#unanswered.length > 0) return this.#expectAnswer();
-      this.#plan(PING_MS, () => {
-        send({ id: crypto.randomUUID(), message: { type: 'ping' } });
+      const message = JSON.parse(data) as ServerMessage;
+      this.#failures = 0;
+      if (message.type === 'room') this.#show(message.room);
+      else this.#settle(message);
+      if (this.#socket !== socket) return;
+      if (this.#unanswered.length === 0) {
+        this.#plan(PING_MS, () => {
+          send({ id: crypto.randomUUID(), message: { type: 'ping' } });
+          this.#expectAnswer();
+        });
+      } else if (message.type === 'answer') {
+        // Only an answer counts here. What the others do says nothing about our requests.
         this.#expectAnswer();
-      });
+      }
     };
     socket.onclose = ({ code }) => {
       if (this.#socket !== socket) return;
       this.#socket = null;
-      if (code !== CLOSE_UNKNOWN) return this.#retry();
-      window.clearTimeout(this.#timer);
-      this.#update({ status: 'unknown' });
+      if (code === CLOSE_UNKNOWN) this.#loseSeat();
+      else this.#retry();
     };
   }
 
-  #receive(message: ServerMessage): void {
-    this.#failures = 0;
-    if (message.type === 'answer') {
-      this.#unanswered = this.#unanswered.filter(({ id }) => id !== message.id);
-      this.#update(message.refusal ? { refusal: message.refusal } : {});
-      return;
-    }
-    this.#present(this.#state.room, message.room, () =>
-      this.#update({ status: 'open', room: message.room, refusal: null }),
+  #show(room: RoomView): void {
+    if (this.#isLeaving) return;
+    this.#present(this.#state.room, room, () =>
+      this.#update({ status: 'open', room, refusal: null }),
     );
+  }
+
+  #settle({ id, refusal }: ServerMessage & { type: 'answer' }): void {
+    const wasLeaving = this.#isLeaving;
+    this.#unanswered = this.#unanswered.filter((request) => request.id !== id);
+    if (wasLeaving && !this.#isLeaving) return this.#loseSeat();
+    this.#update(refusal ? { refusal } : {});
+  }
+
+  #loseSeat(): void {
+    this.#close();
+    this.#onSeatLost();
   }
 
   #update(change: Partial<ConnectionState>): void {

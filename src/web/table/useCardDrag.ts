@@ -43,15 +43,13 @@ export function useCardDrag(
 ): { held: Held | null; gripOn: (card: Card) => HTMLAttributes<HTMLElement> } {
   const [held, setHeld] = useState<Held | null>(null);
   const grip = useRef<Grip | null>(null);
-
-  const dropped = useRef<HTMLElement | null>(null);
+  /** Cards on the table that the server has not decided about. Nobody can pick them up again. */
+  const dropped = useRef(new Set<HTMLElement>());
 
   useEffect(() => {
-    const node = dropped.current;
-    if (isWaiting || !node) return;
-    dropped.current = null;
-    // Somebody impatient may already hold it again.
-    if (grip.current?.node !== node) putBack(node);
+    if (isWaiting) return;
+    dropped.current.forEach(putBack);
+    dropped.current.clear();
   }, [isWaiting]);
 
   const letGo = (isPlayed: boolean) => {
@@ -59,14 +57,15 @@ export function useCardDrag(
     setHeld(null);
     // The click that ends a drag comes right after this and still has to see the grip.
     window.setTimeout(() => (grip.current = null));
-    if (isPlayed) dropped.current = node ?? null;
-    else if (node) putBack(node);
+    if (!node) return;
+    if (isPlayed) dropped.current.add(node);
+    else putBack(node);
   };
 
   const gripOn = (card: Card): HTMLAttributes<HTMLElement> => ({
     onPointerDown: (event: PointerEvent<HTMLElement>) => {
-      const node = event.currentTarget.querySelector<HTMLElement>('[data-card]');
-      if (!node || !event.isPrimary || event.button !== 0) return;
+      const node = cardIn(event.currentTarget);
+      if (!node || dropped.current.has(node) || !event.isPrimary || event.button !== 0) return;
       event.currentTarget.setPointerCapture(event.pointerId);
       grip.current = { card, node, x: event.clientX, y: event.clientY, hasMoved: false };
     },
@@ -93,11 +92,16 @@ export function useCardDrag(
       if (isPrimary) letGo(false);
     },
     onClickCapture: (event) => {
-      if (grip.current?.hasMoved) event.stopPropagation();
+      const node = cardIn(event.currentTarget);
+      if (grip.current?.hasMoved || (node && dropped.current.has(node))) event.stopPropagation();
     },
   });
 
   return { held, gripOn };
+}
+
+function cardIn(element: HTMLElement): HTMLElement | null {
+  return element.querySelector<HTMLElement>('[data-card]');
 }
 
 function putBack(node: HTMLElement): void {

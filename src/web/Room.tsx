@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { RoomConnection, type ConnectionState } from './connection';
 import { Lobby } from './lobby/Lobby';
 import { animateCards } from './table/animateCards';
@@ -8,21 +8,22 @@ import { Notice } from './ui/Notice';
 interface Props {
   code: string;
   token: string;
-  onLeave: (hasGivenUpSeat: boolean) => void;
-  onUnknown: () => void;
+  /** The player wants to go. The seat may still be theirs, until the server has heard of it. */
+  onLeave: () => void;
+  /** The seat is not theirs any more, because they left or because the table is gone. */
+  onSeatLost: () => void;
 }
 
-export function Room({ code, token, onLeave, onUnknown }: Props) {
-  const [connection] = useState(() => new RoomConnection(code, token, animateCards));
+export function Room({ code, token, onLeave, onSeatLost }: Props) {
+  const [connection] = useState(() => new RoomConnection(code, token, animateCards, onSeatLost));
   const state = useSyncExternalStore(connection.subscribe, connection.current);
-  const { room, status } = state;
+  const { room } = state;
   const trouble = troubleWith(state);
 
-  useEffect(() => {
-    if (status === 'unknown') onUnknown();
-  }, [status, onUnknown]);
-
-  const leave = () => onLeave(connection.send({ type: 'leave' }));
+  const leave = () => {
+    connection.send({ type: 'leave' });
+    onLeave();
+  };
 
   return (
     <>
