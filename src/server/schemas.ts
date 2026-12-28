@@ -55,6 +55,7 @@ const messageSchema = z.discriminatedUnion('type', [
     round: z.number().int(),
     bout: z.number().int(),
     isOpening: z.boolean(),
+    isCheat: z.boolean(),
     action: actionSchema,
   }),
   z.object({ type: z.literal('ready') }),

@@ -1,4 +1,4 @@
-import { useCallback, useState, useSyncExternalStore } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { ROOM_CODE } from '../shared/protocol';
 import { Home } from './lobby/Home';
 import { Join } from './lobby/Join';
@@ -28,17 +28,18 @@ function enter(code: string, token: string, name: string) {
 
 function Table({ code }: { code: string }) {
   const [token, setToken] = useState(() => rememberedToken(code));
-  const loseSeat = useCallback(() => {
-    forgetSeat(code);
-    setToken(null);
-  }, [code]);
-
   const leave = () => {
     forgetLastTable(code);
     goTo('/');
   };
 
-  if (token) return <Room code={code} token={token} onLeave={leave} onSeatLost={loseSeat} />;
+  if (token) {
+    const loseSeat = () => {
+      forgetSeat(code, token);
+      setToken(null);
+    };
+    return <Room code={code} token={token} onLeave={leave} onSeatLost={loseSeat} />;
+  }
   return (
     <Join
       code={code}

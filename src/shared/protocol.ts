@@ -21,10 +21,18 @@ export type PlayerMessage =
   | { type: 'sit'; seat: Seat }
   | { type: 'start' }
   /**
-   * `round` and `bout` say which attack the player was looking at, and `isOpening` that they saw no
-   * card in it yet. A move that arrives late never counts for something else.
+   * What the move meant to the player: which attack it was for, whether it was to open it, and
+   * whether they knew that it breaks the rules. If it arrives late, it never counts as something
+   * else.
    */
-  | { type: 'play'; round: number; bout: number; isOpening: boolean; action: Action }
+  | {
+      type: 'play';
+      round: number;
+      bout: number;
+      isOpening: boolean;
+      isCheat: boolean;
+      action: Action;
+    }
   | { type: 'ready' }
   | { type: 'standIn'; seat: Seat }
   | { type: 'botLevel'; level: BotLevel }

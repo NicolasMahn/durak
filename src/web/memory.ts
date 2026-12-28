@@ -29,7 +29,9 @@ export function forgetLastTable(code: string): void {
   if (lastTable() === code) localStorage.removeItem(LAST_TABLE);
 }
 
-export function forgetSeat(code: string): void {
+/** Only the seat with this token. The player may have a new one at the same table by now. */
+export function forgetSeat(code: string, token: string): void {
+  if (rememberedToken(code) !== token) return;
   localStorage.removeItem(tokenKey(code));
   forgetLastTable(code);
 }

@@ -103,7 +103,9 @@ class Client {
   play(action: Action) {
     const { round = 0, bout } = this.room?.game ?? {};
     const isOpening = action.type === 'attack' && bout?.plays.length === 0;
-    this.send({ type: 'play', round, bout: bout?.number ?? 0, isOpening, action });
+    // Chosen by the bot logic, so a wrong card is meant to be one.
+    const isCheat = true;
+    this.send({ type: 'play', round, bout: bout?.number ?? 0, isOpening, isCheat, action });
   }
 
   when(until: (client: Client) => boolean): Promise<void> {
@@ -231,9 +233,9 @@ test('moves against the rules, or for an attack that is over, are answered with 
   waiting.play({ type: 'attack', cards: [waiting.room?.game?.hand[0]?.id ?? 0] });
   await waitFor(() => waiting.refusals.length > 0);
   // The attacks of every round are counted from one, so the round matters as well.
-  const now = { round: 1, bout: 1 };
+  const now = { round: 1, bout: 1, isOpening: false, isCheat: false };
   for (const before of [{ bout: 0 }, { round: 0 }]) {
-    waiting.send({ type: 'play', ...now, ...before, isOpening: false, action: { type: 'take' } });
+    waiting.send({ type: 'play', ...now, ...before, action: { type: 'take' } });
   }
   await waitFor(() => waiting.refusals.length > 2);
   const isDefender = waiting.room?.game?.bout?.defender === waiting.room?.seat;
@@ -244,7 +246,7 @@ test('moves against the rules, or for an attack that is over, are answered with 
 /** Three people in the middle of a game with 15 seconds to think, and a clock the test moves. */
 function withClock(hands: string[], run: (table: ClockedTable) => void, ...moves: Action[]) {
   mock.timers.enable({ apis: ['setTimeout', 'Date'] });
-  const options: TableOptions = { ...DEFAULT_OPTIONS, clock: 15 };
+  const options: TableOptions = { ...DEFAULT_OPTIONS, clock: 15, cheating: 'cards' };
   const start = table({ hands, options });
   const people = ['Anna', 'Ben', 'Cleo'];
   const room = new Room(
@@ -267,8 +269,16 @@ function withClock(hands: string[], run: (table: ClockedTable) => void, ...moves
     }
     run({
       wait: (ms) => mock.timers.tick(ms),
-      play: (name, action, isOpening = false) =>
-        room.handle(name, randomUUID(), { type: 'play', round: 1, bout: 1, isOpening, action }),
+      play: (name, action, meant = {}) =>
+        room.handle(name, randomUUID(), {
+          type: 'play',
+          round: 1,
+          bout: 1,
+          isOpening: false,
+          isCheat: false,
+          ...meant,
+          action,
+        }),
       now: () => {
         assert.ok(latest?.game?.bout);
         const { plays, isTaking } = latest.game.bout;
@@ -284,7 +294,11 @@ function withClock(hands: string[], run: (table: ClockedTable) => void, ...moves
 
 interface ClockedTable {
   wait: (ms: number) => void;
-  play: (name: string, action: Action, isOpening?: boolean) => void;
+  play: (
+    name: string,
+    action: Action,
+    meant?: Partial<Record<'isOpening' | 'isCheat', boolean>>,
+  ) => void;
   now: () => { cards: number[]; isTaking: boolean; msLeft: number | null };
 }
 
@@ -302,9 +316,22 @@ test('when the time is up, the smallest card is played, and the next person gets
 test('an attack that arrives after the time was up is not thrown in as well', () => {
   withClock(['Kd Ks 6h', '9c Qd', '9s Jc'], ({ wait, play, now }) => {
     wait(15_000);
-    const late = () => play('Anna', { type: 'attack', cards: ids('Ks') }, true);
+    const late = () => play('Anna', { type: 'attack', cards: ids('Ks') }, { isOpening: true });
     assert.throws(late, { fault: 'tooLate' });
     assert.deepEqual(now().cards, ids('Kd'));
+  });
+});
+
+test('a fair move that became a wrong one on its way does not count as cheating', () => {
+  withClock(['8c 7s', '7d Qd Kd', '9s Jc'], ({ play, now }) => {
+    play('Anna', { type: 'attack', cards: ids('8c') }, { isOpening: true });
+    play('Ben', { type: 'beat', card: id('7d'), target: id('8c') }, { isCheat: true });
+    play('Cleo', { type: 'accuse', seat: second, card: id('7d') });
+    const late: Action = { type: 'attack', cards: ids('7s') };
+    assert.throws(() => play('Anna', late), { fault: 'tooLate' });
+    assert.deepEqual(now().cards, ids('8c'));
+    play('Anna', late, { isCheat: true });
+    assert.deepEqual(now().cards, ids('8c 7s'));
   });
 });
 
@@ -347,7 +374,8 @@ test('a request that arrives twice counts once', async () => {
     type: 'play',
     round: 1,
     bout: 1,
-    isOpening: false,
+    isOpening: true,
+    isCheat: false,
     action: { type: 'attack', cards: [player.room?.game?.hand[0]?.id ?? 0] },
   };
   const id = randomUUID();
@@ -360,7 +388,7 @@ test('a request that arrives twice counts once', async () => {
   back.send(move, id);
   back.send(move);
   await waitFor(() => back.answers.length === 3);
-  assert.deepEqual(back.answers, [null, null, 'cardNotInHand'], 'hello, the same, a new one');
+  assert.deepEqual(back.answers, [null, null, 'tooLate'], 'hello, the same, a new one');
 });
 
 test('whoever asks for a seat again gets the same one', async () => {

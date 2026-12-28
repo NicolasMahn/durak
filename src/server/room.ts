@@ -3,7 +3,7 @@ import { chooseAction, hurriedAction } from '../game/bot';
 import { clearTable, isSettled, play, RuleError, startGame, startNextRound } from '../game/engine';
 import type { BotLevel } from '../game/levels';
 import { seatsOf, type Seat, type TableOptions } from '../game/options';
-import { dueSeats } from '../game/rules';
+import { dueSeats, faultOf, isCheat } from '../game/rules';
 import type { Action, Game } from '../game/types';
 import { publicView, viewFor } from '../game/view';
 import type {
@@ -159,11 +159,11 @@ export class Room {
     this.#gaps.delete(token);
   }
 
-  /** Carries out what a player asked for. Throws a RoomError or RuleError if it is not allowed. */
   hasPlayer(token: string): boolean {
     return this.#seatOf(token) !== null;
   }
 
+  /** Carries out what a player asked for. Throws a RoomError or RuleError if it is not allowed. */
   handle(token: string, id: string, message: PlayerMessage): void {
     const seat = this.#seatOf(token);
     const occupant = seat === null ? null : this.#state.seats[seat];
@@ -178,7 +178,7 @@ export class Room {
         this.#start();
         break;
       case 'play':
-        if (this.#isLate(message)) throw new RuleError('tooLate');
+        if (this.#isLate(seat, message)) throw new RuleError('tooLate');
         this.#play(seat, message.action);
         break;
       case 'ready':
@@ -260,10 +260,15 @@ export class Room {
     occupant.standIn = true;
   }
 
-  #isLate({ round, bout, isOpening }: PlayerMessage & { type: 'play' }): boolean {
-    const now = this.#state.game?.round;
-    if (now?.number !== round || now.bout?.number !== bout) return true;
-    return isOpening && now.bout.plays.length > 0;
+  /** Whether the table has changed so that the move is not what the player meant any more. */
+  #isLate(seat: Seat, meant: PlayerMessage & { type: 'play' }): boolean {
+    const { game } = this.#state;
+    const bout = game?.round.bout;
+    if (!bout || game.round.number !== meant.round || bout.number !== meant.bout) return true;
+    const isOpening = bout.plays.length === 0;
+    if (meant.action.type === 'attack' && meant.isOpening !== isOpening) return true;
+    const view = viewFor(game, seat);
+    return !meant.isCheat && isCheat(view, faultOf(view, meant.action));
   }
 
   #leave(seat: Seat, token: string): void {
