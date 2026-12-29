@@ -12,6 +12,7 @@ import { Sheet } from '../ui/Sheet';
 import { Battlefield } from './Battlefield';
 import { CardFace } from './CardFace';
 import { FAULT_TEXTS } from './faults';
+import { Glimpses } from './Glimpses';
 import { Hand } from './Hand';
 import { hintFor } from './hint';
 import {
@@ -304,6 +305,8 @@ export function Table({
           )}
         </div>
       </section>
+
+      <Glimpses view={game} seats={room.seats} />
 
       {sheet === 'rules' && (
         <Sheet label="Regeln" onClose={() => setSheet(null)}>

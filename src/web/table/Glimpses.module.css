@@ -1,0 +1,91 @@
+/* Long enough to be noticed and understood, and over before the bots accuse anybody. */
+.scene {
+  --duration: 2.8s;
+  position: fixed;
+  z-index: 8;
+  inset: 0;
+  pointer-events: none;
+  animation: appear var(--duration) both;
+}
+
+.culprit,
+.eye,
+.card {
+  position: absolute;
+  top: 0;
+  left: 0;
+  offset-path: var(--path);
+  offset-rotate: 0deg;
+}
+
+.eye,
+.card {
+  animation: travel var(--duration) ease-in-out both;
+}
+
+.culprit,
+.eye {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--sly);
+  color: var(--sly-ink);
+  box-shadow: var(--shadow-raised);
+}
+
+/* Above the number of cards, which often changes with the trick, and never under what moves. */
+.culprit {
+  z-index: 1;
+  width: 32px;
+  height: 32px;
+  translate: 0 -14px;
+}
+
+.card {
+  --card: 38px;
+  border-radius: 7px;
+  box-shadow: 0 0 0 4px var(--sly);
+}
+
+.card[data-returns] {
+  animation-direction: reverse;
+}
+
+@keyframes appear {
+  0%,
+  100% {
+    opacity: 0;
+  }
+
+  8%,
+  90% {
+    opacity: 1;
+  }
+}
+
+@keyframes travel {
+  0%,
+  20% {
+    offset-distance: 0%;
+  }
+
+  65%,
+  100% {
+    offset-distance: 100%;
+  }
+}
+
+/* The mask tells who it was, so what moved can rest where it went. */
+@media (prefers-reduced-motion: reduce) {
+  .eye,
+  .card {
+    offset-distance: 100%;
+    animation: none;
+  }
+
+  .card[data-returns] {
+    offset-distance: 0%;
+  }
+}

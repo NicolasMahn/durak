@@ -1,14 +1,11 @@
 import { flushSync } from 'react-dom';
 import { playWith } from '../../game/rules';
-import type { Glimpse, PlayerView } from '../../game/types';
+import type { PlayerView } from '../../game/types';
 import type { Present } from '../connection';
-import faces from './CardFace.module.css';
 
 const DURATION_MS = 300;
 const STAGGER_MS = 25;
 const MAX_ANIMATED = 14;
-/** Long enough to see if you look, short enough to miss if you do not. */
-const TRICK_MS = 650;
 const EASING = 'cubic-bezier(0.2, 0.8, 0.3, 1)';
 
 /**
@@ -30,11 +27,11 @@ export const animateCards: Present = (before, after, update) => {
   flushSync(update);
 
   const seen = new Set(before.game.glimpses.map(({ id }) => id));
-  const tricks = after.game.glimpses.filter(({ id }) => !seen.has(id));
-  const giver = tricks.find(({ type, target }) => type === 'slip' && target === after.seat);
+  const giver = after.game.glimpses.find(
+    ({ id, type, target }) => !seen.has(id) && type === 'slip' && target === after.seat,
+  );
   moveCards(cards, places, giver ? `seat-${giver.seat}` : 'stock');
   clearCards(copies, before.game, after.game);
-  tricks.forEach(showTrick);
 };
 
 function moveCards(cards: Map<string, DOMRect>, places: Map<string, DOMRect>, origin: string) {
@@ -91,27 +88,11 @@ function clearCards(copies: Map<number, Copy>, before: PlayerView, after: Player
     if (document.querySelector(`[data-card="${card}"]`)) continue;
     const owner = isOver ? bout.defender : bout.plays[playWith(bout.plays, card)]?.seat;
     const place = isOver && !bout.isTaking ? 'discard' : `seat-${owner}`;
-    fly(copy, place, DURATION_MS);
+    fly(copy, place);
   }
 }
 
-function showTrick({ type, seat, target }: Glimpse) {
-  const from = placeOf(`seat-${seat}`);
-  if (!from) return;
-  if (type === 'peek') {
-    leanOver(from, `seat-${target}`);
-    return;
-  }
-  const node = document.createElement('span');
-  node.className = faces.back ?? '';
-  node.style.setProperty('--card', '30px');
-  const rect = from.getBoundingClientRect();
-  const start = new DOMRect(rect.left + rect.width / 2 - 15, rect.top + 4, 30, 43);
-  const places = { hide: 'discard', swapTrump: 'trump', slip: `seat-${target}` };
-  fly({ node, from: start }, places[type], TRICK_MS);
-}
-
-function fly({ node, from }: Copy, place: string, duration: number) {
+function fly({ node, from }: Copy, place: string) {
   const to = placeOf(place)?.getBoundingClientRect();
   if (!to) return;
   const x = to.left + to.width / 2 - (from.left + from.width / 2);
@@ -131,30 +112,13 @@ function fly({ node, from }: Copy, place: string, duration: number) {
         { opacity: 1, offset: 0.75 },
         { transform: `translate(${x}px, ${y}px) scale(0.55)`, opacity: 0 },
       ],
-      { duration, easing: 'ease-in-out', fill: 'forwards' },
+      { duration: DURATION_MS, easing: 'ease-in-out', fill: 'forwards' },
     )
     .addEventListener('finish', () => node.remove());
 }
 
-/** The curious player leans towards the cards they look at. */
-function leanOver(element: HTMLElement, place: string) {
-  const from = element.getBoundingClientRect();
-  const to = placeOf(place)?.getBoundingClientRect();
-  if (!to) return;
-  const x = to.left + to.width / 2 - (from.left + from.width / 2);
-  const y = to.top + to.height / 2 - (from.top + from.height / 2);
-  const reach = 30 / Math.max(Math.hypot(x, y), 1);
-  const lean = `translate(${x * reach}px, ${y * reach}px)`;
-  element.animate(
-    [{ transform: 'none' }, { transform: lean }, { transform: lean }, { transform: 'none' }],
-    {
-      duration: TRICK_MS * 2,
-      easing: 'ease-in-out',
-    },
-  );
-}
-
-function placeOf(place: string): HTMLElement | null {
+/** The element that stands for a place cards come from and go to. */
+export function placeOf(place: string): HTMLElement | null {
   return document.querySelector<HTMLElement>(`[data-place="${place}"]`);
 }
 
