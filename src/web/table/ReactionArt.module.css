@@ -1,0 +1,67 @@
+/* As high as the text around it, unless its place says otherwise. */
+.art {
+  display: block;
+  height: 1em;
+  fill: var(--ink);
+}
+
+.body,
+.paper,
+.back,
+.mouth,
+.tongue {
+  stroke: var(--ink);
+  stroke-width: 2.4;
+  stroke-linejoin: round;
+}
+
+.body {
+  fill: currentcolor;
+}
+
+.paper {
+  fill: var(--paper);
+}
+
+.back {
+  fill: var(--back-line);
+}
+
+.mouth {
+  fill: var(--ink);
+}
+
+.tongue {
+  fill: var(--red);
+}
+
+.cap {
+  stroke: var(--ink);
+  stroke-width: 3.6;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+
+.line {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.word,
+.shout {
+  font-family: var(--font);
+  font-weight: 800;
+  letter-spacing: 0;
+  text-anchor: middle;
+}
+
+.shout {
+  fill: var(--text);
+  stroke: var(--ink);
+  stroke-width: 3;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}

@@ -1,8 +1,8 @@
-import { Smile } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { Seat } from '../../game/options';
 import { REACTIONS, type Reaction } from '../../shared/protocol';
 import type { ShownReaction } from '../connection';
+import { ReactionArt, ReactionIcon } from './ReactionArt';
 import styles from './Reactions.module.css';
 
 interface PickerProps {
@@ -10,6 +10,11 @@ interface PickerProps {
   me: Seat;
   /** Null while there is no connection. */
   onReact: ((reaction: Reaction) => void) | null;
+}
+
+interface LatestProps {
+  reactions: readonly ShownReaction[];
+  seat: Seat;
 }
 
 /** A button that shows what you just sent. The choice covers the row that the button stands in. */
@@ -48,7 +53,7 @@ export function ReactionPicker({ reactions, me, onReact }: PickerProps) {
         aria-expanded={isOpen}
         onClick={() => setOpen(!isOpen)}
       >
-        {sent ?? <Smile size={20} />}
+        {sent ? <ReactionArt reaction={sent} /> : <ReactionIcon size={22} />}
       </button>
       {isOpen && onReact && (
         <div className={styles.choices} role="group" aria-label="Reaktionen">
@@ -61,7 +66,7 @@ export function ReactionPicker({ reactions, me, onReact }: PickerProps) {
                 setOpen(false);
               }}
             >
-              {reaction}
+              <ReactionArt reaction={reaction} />
             </button>
           ))}
         </div>
@@ -71,6 +76,11 @@ export function ReactionPicker({ reactions, me, onReact }: PickerProps) {
 }
 
 /** What somebody just sent, if anything. */
-export function reactionOf(reactions: readonly ShownReaction[], seat: Seat): Reaction | undefined {
+export function LatestReaction({ reactions, seat }: LatestProps) {
+  const reaction = reactionOf(reactions, seat);
+  return reaction && <ReactionArt reaction={reaction} />;
+}
+
+function reactionOf(reactions: readonly ShownReaction[], seat: Seat): Reaction | undefined {
   return reactions.find((shown) => shown.seat === seat)?.reaction;
 }
