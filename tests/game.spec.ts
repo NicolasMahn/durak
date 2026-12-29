@@ -49,7 +49,7 @@ async function openFriend(browser: Browser) {
 async function react(page: Page, reaction: string) {
   await button(page, 'Reagieren').click();
   await button(page, reaction).click();
-  await expect(button(page, 'Reagieren')).toHaveText(reaction);
+  await expect(button(page, 'Reagieren').getByLabel(reaction)).toBeVisible();
 }
 
 test('friends meet at a table by link, see its rules, and keep their seats after a reload', async ({
@@ -118,10 +118,10 @@ test('friends see who a reaction is from, whoever is due', async ({ page, browse
   const from = (viewer: Page, name: string) =>
     viewer.getByRole('listitem').filter({ hasText: name }).getByRole('status');
   // Only one of them can be due.
-  await react(page, '😂');
-  await expect(from(friend, 'Nicolas')).toHaveText('😂');
-  await react(friend, '👍');
-  await expect(from(page, 'Mara')).toHaveText('👍');
+  await react(page, 'Haha!');
+  await expect(from(friend, 'Nicolas').getByLabel('Haha!')).toBeVisible();
+  await react(friend, 'Stark!');
+  await expect(from(page, 'Mara').getByLabel('Stark!')).toBeVisible();
 });
 
 test('an attack is one rank, and the table explains what does not fit', async ({ page }) => {
@@ -260,7 +260,7 @@ test('a reaction on a dead connection is lost instead of arriving late', async (
   await sitDown(page, 'reacting');
   line.isDead = true;
   await button(page, 'Reagieren').click();
-  await button(page, '😂').click();
+  await button(page, 'Haha!').click();
   await page.clock.runFor(8000);
   await expect(page.getByText('Kein Netz, ich versuche es weiter …')).toBeVisible();
   await expect(button(page, 'Reagieren')).toBeDisabled();
@@ -268,10 +268,10 @@ test('a reaction on a dead connection is lost instead of arriving late', async (
   line.isDead = false;
   await page.clock.runFor(4000);
   await expect(page.getByText(/Netz/)).toBeHidden();
-  await expect(button(page, 'Reagieren')).toHaveText('');
-  await react(page, '👍');
+  await expect(button(page, 'Reagieren').getByRole('img')).toHaveCount(0);
+  await react(page, 'Stark!');
   await page.clock.runFor(3000);
-  await expect(button(page, 'Reagieren')).toHaveText('');
+  await expect(button(page, 'Reagieren').getByRole('img')).toHaveCount(0);
 });
 
 for (const [width, height] of [
@@ -291,10 +291,10 @@ for (const [width, height] of [
       receive = (message) => browser.send(JSON.stringify(message));
     });
     await sitDown(page, 'crowded');
-    for (const seat of [1, 2, 3, 4, 5]) receive({ type: 'reaction', seat, reaction: '👍' });
+    for (const seat of [1, 2, 3, 4, 5]) receive({ type: 'reaction', seat, reaction: 'slam' });
 
     const others = page.getByRole('listitem').filter({ has: page.getByRole('status') });
-    await expect(others.getByRole('status')).toHaveText(['👍', '👍', '👍', '👍', '👍']);
+    await expect(others.getByRole('status').getByLabel('Zack!')).toHaveCount(5);
     const overlaps = await others.evaluateAll((seats) =>
       seats.map((seat) => {
         const box = (selector: string) => {
@@ -304,11 +304,16 @@ for (const [width, height] of [
         };
         const reaction = box('[role=status]');
         const number = box('[aria-label$=" Karten"]');
-        return { top: reaction.top < 0, number: reaction.bottom > number.top + 1 };
+        const place = seat.getBoundingClientRect();
+        return {
+          top: reaction.top < 0,
+          number: reaction.bottom > number.top + 1,
+          neighbours: reaction.left < place.left || reaction.right > place.right,
+        };
       }),
     );
     // The name and the table begin below the number.
-    expect(overlaps).toEqual(Array(5).fill({ top: false, number: false }));
+    expect(overlaps).toEqual(Array(5).fill({ top: false, number: false, neighbours: false }));
   });
 }
 

@@ -21,7 +21,7 @@ Cheating is an option with three steps: nobody cheats, wrong cards, or every tri
 
 ## Reactions
 
-Everybody at the table can send one of eight emojis at any time, also when it is not their turn. The server decides who sent it and passes it on to that table, at most one every two seconds per player. A reaction is never saved or sent again, so it does not turn up after a reconnect.
+Everybody at the table can send one of eight reactions at any time, also when it is not their turn. They are playing cards with a face, drawn for this game in `src/web/table/ReactionArt.tsx`, so they look the same on every phone. The server decides who sent it and passes it on to that table, at most one every two seconds per player. A reaction is never saved or sent again, so it does not turn up after a reconnect.
 
 ## How it is built
 

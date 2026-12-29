@@ -18,7 +18,16 @@ export interface ClientRequest {
 export type ClientMessage =
   { type: 'hello'; token: string } | { type: 'ping' } | ReactMessage | PlayerMessage;
 
-export const REACTIONS = ['👍', '👏', '😂', '😮', '😅', '😢', '😍', '🎉'] as const;
+export const REACTIONS = [
+  'growl',
+  'laugh',
+  'slam',
+  'sixes',
+  'swamped',
+  'fool',
+  'facepalm',
+  'respect',
+] as const;
 export type Reaction = (typeof REACTIONS)[number];
 
 /** The server drops what a player sends sooner than this after their last reaction. */

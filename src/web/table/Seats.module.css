@@ -18,8 +18,7 @@
   position: absolute;
   top: -7px;
   left: 50%;
-  font-size: calc(var(--card) * 0.7 + 6px);
-  line-height: 1.2;
+  font-size: calc(var(--card) * 0.92 + 7.5px);
   translate: -50%;
   pointer-events: none;
 }
@@ -49,7 +48,7 @@
 
 .count {
   position: absolute;
-  top: calc(var(--card) * 0.85);
+  top: calc(var(--card) * 0.97);
   left: 50%;
   min-width: 26px;
   padding: 1px 6px;

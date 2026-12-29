@@ -489,17 +489,17 @@ test('a reaction reaches everybody at its own table, whoever is due, and nobody 
   const before = due.room;
 
   // Somebody may claim another seat, but the server knows better.
-  const forged = { type: 'react' as const, reaction: '😂' as const, seat: before.seat };
+  const forged = { type: 'react' as const, reaction: 'laugh' as const, seat: before.seat };
   waiting.send(forged);
   await due.when(({ reactions }) => reactions.length === 1);
-  due.send({ type: 'react', reaction: '👍' });
+  due.send({ type: 'react', reaction: 'respect' });
   await Promise.all(
     clients.map((client) => client.when(({ reactions }) => reactions.length === 2)),
   );
   for (const client of clients) {
     assert.deepEqual(client.reactions, [
-      [waiting.room.seat, '😂'],
-      [before.seat, '👍'],
+      [waiting.room.seat, 'laugh'],
+      [before.seat, 'respect'],
     ]);
   }
   assert.equal(due.room, before, 'the table itself was not sent again');
@@ -546,23 +546,23 @@ test('reactions are limited per player, are not saved, and never arrive late', (
     room.connect('anna', anna.send);
     room.connect('ben', ben.send);
     const savesBefore = saves;
-    room.react('anna', anna.send, '👍');
-    room.react('anna', anna.send, '👏');
-    room.react('ben', ben.send, '😂');
+    room.react('anna', anna.send, 'respect');
+    room.react('anna', anna.send, 'slam');
+    room.react('ben', ben.send, 'laugh');
     mock.timers.tick(REACTION_PAUSE_MS - 1);
-    room.react('anna', anna.send, '😮');
+    room.react('anna', anna.send, 'growl');
     mock.timers.tick(1);
-    room.react('anna', anna.send, '🎉');
-    assert.deepEqual(ben.seen, ['👍', '😂', '🎉']);
+    room.react('anna', anna.send, 'fool');
+    assert.deepEqual(ben.seen, ['respect', 'laugh', 'fool']);
     assert.equal(saves, savesBefore);
 
     room.connect('anna', annaAgain.send);
     assert.deepEqual(annaAgain.seen, []);
     mock.timers.tick(REACTION_PAUSE_MS);
-    room.react('anna', anna.send, '😢');
-    assert.deepEqual(ben.seen, ['👍', '😂', '🎉'], 'sent before Anna came back');
-    room.react('anna', annaAgain.send, '😍');
-    assert.deepEqual(ben.seen.at(-1), '😍');
+    room.react('anna', anna.send, 'facepalm');
+    assert.deepEqual(ben.seen, ['respect', 'laugh', 'fool'], 'sent before Anna came back');
+    room.react('anna', annaAgain.send, 'sixes');
+    assert.deepEqual(ben.seen.at(-1), 'sixes');
   } finally {
     room.close();
     mock.timers.reset();
@@ -572,8 +572,8 @@ test('reactions are limited per player, are not saved, and never arrive late', (
 test('a reaction does not stop the clock', () => {
   withClock(['Kd Ks 6h', '9c Qd', '9s Jc'], ({ wait, react, now }) => {
     wait(14_000);
-    react('Anna', '😅');
-    react('Ben', '😂');
+    react('Anna', 'swamped');
+    react('Ben', 'laugh');
     assert.deepEqual(now().cards, []);
     wait(1000);
     assert.deepEqual(now().cards, ids('Kd'));
