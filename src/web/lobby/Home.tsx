@@ -5,7 +5,7 @@ import { CHEATING, hasEnoughCards, PLAYER_COUNTS, type TableOptions } from '../.
 import { ROOM_CODE } from '../../shared/protocol';
 import { openTable } from '../api';
 import { lastTable, rememberedName, rememberedOptions, rememberOptions } from '../memory';
-import { Button } from '../ui/Button';
+import { Button, ButtonLink } from '../ui/Button';
 import { Choice } from '../ui/Choice';
 import { Sheet } from '../ui/Sheet';
 import { CardFan } from './CardFan';
@@ -145,6 +145,8 @@ export function Home({ onSeated }: Props) {
           Zurück an Tisch {last}
         </a>
       )}
+
+      <ButtonLink href="https://games.nicolas-mahn.de">Weitere Spiele</ButtonLink>
 
       {isChoosing && (
         <Sheet label="Weitere Regeln" onClose={() => setChoosing(false)}>
