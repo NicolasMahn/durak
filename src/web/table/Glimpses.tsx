@@ -16,8 +16,8 @@ const NONE: ReadonlySet<number> = new Set();
 
 /**
  * Shows each trick once, as somebody at the table would see it: who did what, and to whom, but not
- * with which card. Everybody gets the same chance to notice, so tricks wait for each other and for
- * a player who is looking at something else.
+ * with which card. Everybody gets the same chance to notice, so tricks wait for each other and
+ * while the tab is hidden.
  */
 export function Glimpses({ view, seats }: Props) {
   const [seen, setSeen] = useState(NONE);
@@ -96,12 +96,19 @@ function placeOfTrick({ type, target }: Glimpse): string {
   }
 }
 
+interface Point {
+  x: number;
+  y: number;
+}
+
 /** Hangs through a little, so nothing moves straight across the two hands of neighbours. */
 function pathBetween(start: string, end: string): string {
   const [from, to] = [start, end].map((place) => {
-    const { left, top, width, height } = placeOf(place)?.getBoundingClientRect() ?? new DOMRect();
+    // The trump is gone when a trick had to wait until the stock ran out.
+    const element = placeOf(place) ?? placeOf('stock');
+    const { left, top, width, height } = element?.getBoundingClientRect() ?? new DOMRect();
     return { x: left + width / 2, y: top + height / 2 };
-  }) as [DOMPoint, DOMPoint];
+  }) as [Point, Point];
   const sag = Math.abs(to.x - from.x) * 0.4;
   return `M ${from.x} ${from.y} Q ${(from.x + to.x) / 2} ${(from.y + to.y) / 2 + sag} ${to.x} ${to.y}`;
 }

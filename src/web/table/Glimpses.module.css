@@ -35,8 +35,9 @@
   box-shadow: var(--shadow-raised);
 }
 
-/* Above the number of cards, which often changes with the trick. */
+/* Above the number of cards, which often changes with the trick, and never under what moves. */
 .culprit {
+  z-index: 1;
   width: 32px;
   height: 32px;
   translate: 0 -14px;
