@@ -4,7 +4,8 @@ import type { Card } from '../../game/cards';
 import type { Seat } from '../../game/options';
 import { dueSeats, openCards, playWith } from '../../game/rules';
 import type { Action, PlayerView } from '../../game/types';
-import type { PlayerMessage, Refusal, RoomView } from '../../shared/protocol';
+import type { PlayerMessage, Reaction, Refusal, RoomView } from '../../shared/protocol';
+import type { ShownReaction } from '../connection';
 import { BotLevelChoice } from '../ui/BotLevelChoice';
 import { Button } from '../ui/Button';
 import { Sheet } from '../ui/Sheet';
@@ -25,6 +26,7 @@ import {
 } from './moves';
 import { Piles } from './Piles';
 import { nameOf, sortedHand } from './presentation';
+import { ReactionPicker } from './Reactions';
 import { RoundOver } from './RoundOver';
 import { Rules } from './Rules';
 import { Seats } from './Seats';
@@ -39,7 +41,10 @@ interface Props {
   game: PlayerView;
   refusal: Refusal | null;
   isWaiting: boolean;
+  reactions: readonly ShownReaction[];
   send: (message: PlayerMessage) => void;
+  /** Null while there is no connection. */
+  onReact: ((reaction: Reaction) => void) | null;
   onLeave: () => void;
 }
 
@@ -51,7 +56,16 @@ interface Suspect {
 
 const NOTHING: ReadonlySet<number> = new Set();
 
-export function Table({ room, game, refusal, isWaiting, send, onLeave }: Props) {
+export function Table({
+  room,
+  game,
+  refusal,
+  isWaiting,
+  reactions,
+  send,
+  onReact,
+  onLeave,
+}: Props) {
   const [chosen, setChosen] = useState(NOTHING);
   const [suspicion, setSuspicion] = useState<Suspect | null>(null);
   const [sheet, setSheet] = useState<'menu' | 'rules' | 'tricks' | 'leave' | null>(null);
@@ -170,7 +184,13 @@ export function Table({ room, game, refusal, isWaiting, send, onLeave }: Props) 
   return (
     <main className={styles.table} data-turn={isDue}>
       <header className={styles.top}>
-        <Seats view={game} seats={room.seats} suspect={suspect?.seat ?? null} onSeat={onSeat} />
+        <Seats
+          view={game}
+          seats={room.seats}
+          reactions={reactions}
+          suspect={suspect?.seat ?? null}
+          onSeat={onSeat}
+        />
         <button
           type="button"
           className={styles.menu}
@@ -224,6 +244,7 @@ export function Table({ room, game, refusal, isWaiting, send, onLeave }: Props) 
           </div>
         )}
         <div className={styles.status} data-tricks={hasTricks}>
+          <ReactionPicker reactions={reactions} me={seat} onReact={onReact} />
           <p className={styles.hint} role="status">
             {suspect
               ? `Hat ${nameOf(room.seats, suspect.seat)} geschummelt? Wenn nicht, ziehst du eine Strafkarte.`
@@ -292,7 +313,7 @@ export function Table({ room, game, refusal, isWaiting, send, onLeave }: Props) 
       {sheet === 'menu' && (
         <Sheet label="Spielstand und Regeln" onClose={() => setSheet(null)}>
           <div className={styles.sheet}>
-            <Tally view={game} seats={room.seats} />
+            <Tally view={game} seats={room.seats} reactions={reactions} />
             {room.seats.some((other) => other?.kind === 'bot') && (
               <BotLevelChoice
                 level={room.botLevel}
@@ -325,7 +346,16 @@ export function Table({ room, game, refusal, isWaiting, send, onLeave }: Props) 
           </div>
         </Sheet>
       )}
-      {!bout && <RoundOver room={room} game={game} send={send} onLeave={onLeave} />}
+      {!bout && (
+        <RoundOver
+          room={room}
+          game={game}
+          reactions={reactions}
+          send={send}
+          onReact={onReact}
+          onLeave={onLeave}
+        />
+      )}
     </main>
   );
 }

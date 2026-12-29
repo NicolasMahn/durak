@@ -52,6 +52,19 @@
   font-weight: 650;
 }
 
+.who {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.again {
+  position: relative;
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  gap: 8px;
+}
+
 .caps {
   display: flex;
   align-items: center;

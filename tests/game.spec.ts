@@ -38,6 +38,23 @@ async function drag(page: Page, card: string, to: Locator) {
   await page.mouse.up();
 }
 
+/** Both send one, and see who the other one is from. Only one of them can be due. */
+async function exchangeReactions(nicolas: Page, mara: Page) {
+  const from = (page: Page, name: string) =>
+    page.getByRole('listitem').filter({ hasText: name }).getByRole('status');
+  await react(nicolas, '😂');
+  await expect(from(mara, 'Nicolas')).toHaveText('😂');
+  await react(mara, '👍');
+  await expect(from(nicolas, 'Mara')).toHaveText('👍');
+  await expect(from(nicolas, 'Mara')).toBeEmpty();
+}
+
+async function react(page: Page, reaction: string) {
+  await button(page, 'Reagieren').click();
+  await button(page, reaction).click();
+  await expect(button(page, 'Reagieren')).toHaveText(reaction);
+}
+
 test('friends meet at a table by link, see its rules, and keep their seats after a reload', async ({
   page,
   browser,
@@ -83,6 +100,7 @@ test('friends meet at a table by link, see its rules, and keep their seats after
     expect(tops.length).toBeGreaterThanOrEqual(6);
     expect(new Set(tops).size).toBe(1);
   }
+  await exchangeReactions(page, friend);
   await friend.reload();
   await expect(dock(friend)).toBeVisible();
 
@@ -220,6 +238,33 @@ test('a dead connection is noticed within eight seconds, without a move', async 
   line.isDead = true;
   await page.clock.runFor(8000);
   await expect(page.getByText('Kein Netz, ich versuche es weiter …')).toBeVisible();
+});
+
+test('a reaction on a dead connection is lost instead of arriving late', async ({ page }) => {
+  const line = await unsteadyLine(page);
+  await sitDown(page, 'reacting');
+  line.isDead = true;
+  await button(page, 'Reagieren').click();
+  await button(page, '😂').click();
+  await page.clock.runFor(8000);
+  await expect(page.getByText('Kein Netz, ich versuche es weiter …')).toBeVisible();
+  await expect(button(page, 'Reagieren')).toBeDisabled();
+
+  line.isDead = false;
+  await page.clock.runFor(4000);
+  await expect(page.getByText(/Netz/)).toBeHidden();
+  await expect(button(page, 'Reagieren')).toHaveText('');
+  await react(page, '👍');
+});
+
+test('the open choice of reactions is never in the way of the cards', async ({ page }) => {
+  await sitDown(page, 'reacting');
+  await button(page, 'Reagieren').click();
+  await expect(page.getByRole('group', { name: 'Reaktionen' })).toBeVisible();
+  await select(page, 'Pik 9');
+  await expect(page.getByRole('group', { name: 'Reaktionen' })).toBeHidden();
+  await button(page, 'Angreifen').click();
+  await expect(page.getByLabel(/^Pik 9 von Nicolas/)).toBeVisible();
 });
 
 test('leaving over a dead connection still gives the seat back', async ({ page }) => {

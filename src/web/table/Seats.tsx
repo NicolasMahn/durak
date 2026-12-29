@@ -4,21 +4,24 @@ import { seatsFrom, type Seat } from '../../game/options';
 import { dueSeats } from '../../game/rules';
 import type { PlayerView } from '../../game/types';
 import type { SeatView } from '../../shared/protocol';
+import type { ShownReaction } from '../connection';
 import { CardBack } from './CardFace';
 import { FoolsCap } from './FoolsCap';
 import { roleOf, roleTone } from './presentation';
+import { ReactionBubble } from './Reactions';
 import styles from './Seats.module.css';
 
 interface Props {
   view: PlayerView;
   seats: readonly (SeatView | null)[];
+  reactions: readonly ShownReaction[];
   suspect: Seat | null;
   /** What a tap on a player does, or null when it does nothing. */
   onSeat: (seat: Seat) => (() => void) | null;
 }
 
 /** The other players in playing order, starting with whoever comes after you. */
-export function Seats({ view, seats, suspect, onSeat }: Props) {
+export function Seats({ view, seats, reactions, suspect, onSeat }: Props) {
   const { options, seat: me, bout, handSizes, finished, caught, results } = view;
   const [, ...others] = seatsFrom(options.players, me);
   const due = dueSeats(view);
@@ -80,6 +83,9 @@ export function Seats({ view, seats, suspect, onSeat }: Props) {
                 )}
               </span>
             </button>
+            <span className={styles.reaction} role="status">
+              <ReactionBubble reactions={reactions} seat={seat} />
+            </span>
           </li>
         );
       })}

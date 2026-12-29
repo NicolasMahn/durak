@@ -24,6 +24,7 @@ export const TABLES = {
   deadLine: 'PPPP',
   quietLine: 'QQQQ',
   leaving: 'RRRR',
+  reacting: 'SSSS',
 } as const;
 
 const attack = (cards: string): Action => ({ type: 'attack', cards: ids(cards) });
@@ -55,6 +56,7 @@ const GAMES: Record<keyof typeof TABLES, () => Game> = {
   deadLine: opening,
   quietLine: opening,
   leaving: opening,
+  reacting: opening,
   defence,
   dragging: defence,
   passing,

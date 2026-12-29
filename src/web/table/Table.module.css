@@ -124,18 +124,10 @@
 
 .status {
   display: grid;
-  grid-template-columns: 1fr;
-  align-items: center;
-  min-height: 26px;
-}
-
-.status[data-tricks='true'] {
+  position: relative;
   grid-template-columns: 44px 1fr 44px;
+  align-items: center;
   min-height: 44px;
-}
-
-.status[data-tricks='true'] .hint {
-  grid-column: 2;
 }
 
 .mask {
@@ -206,7 +198,15 @@
   }
 
   .status {
+    /* Too narrow for all reactions, so they open over the table. */
+    --choices-inset: auto 0 calc(100% + 4px) auto;
+    --choices-width: 368px;
+
     grid-column: 2;
+  }
+
+  .status[data-tricks='false'] {
+    grid-template-columns: 44px 1fr;
   }
 
   .hint {
