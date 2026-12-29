@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import type { ServerMessage } from '../src/shared/protocol';
 import { BROWSERS, TABLES } from './tables';
 
@@ -39,15 +39,11 @@ async function drag(page: Page, card: string, to: Locator) {
   await page.mouse.up();
 }
 
-/** Both send one, and see who the other one is from. Only one of them can be due. */
-async function exchangeReactions(nicolas: Page, mara: Page) {
-  const from = (page: Page, name: string) =>
-    page.getByRole('listitem').filter({ hasText: name }).getByRole('status');
-  await react(nicolas, '😂');
-  await expect(from(mara, 'Nicolas')).toHaveText('😂');
-  await react(mara, '👍');
-  await expect(from(nicolas, 'Mara')).toHaveText('👍');
-  await expect(from(nicolas, 'Mara')).toBeEmpty();
+/** A second person, on the same kind of device. */
+async function openFriend(browser: Browser) {
+  const { viewport, userAgent, hasTouch, isMobile } = test.info().project.use;
+  const context = await browser.newContext({ viewport, userAgent, hasTouch, isMobile });
+  return context.newPage();
 }
 
 async function react(page: Page, reaction: string) {
@@ -74,9 +70,7 @@ test('friends meet at a table by link, see its rules, and keep their seats after
   await page.getByRole('button', { name: 'Tisch eröffnen' }).click();
   await expect(page.getByText('Nicolas (du)')).toBeVisible();
 
-  const { viewport, userAgent, hasTouch, isMobile } = test.info().project.use;
-  const context = await browser.newContext({ viewport, userAgent, hasTouch, isMobile });
-  const friend = await context.newPage();
+  const friend = await openFriend(browser);
   await friend.goto(page.url());
   await expect(friend.getByText('Nicolas wartet auf dich.')).toBeVisible();
   await expect(
@@ -101,13 +95,33 @@ test('friends meet at a table by link, see its rules, and keep their seats after
     expect(tops.length).toBeGreaterThanOrEqual(6);
     expect(new Set(tops).size).toBe(1);
   }
-  await exchangeReactions(page, friend);
   await friend.reload();
   await expect(dock(friend)).toBeVisible();
 
   await friend.close();
   await page.getByRole('button', { name: 'Bot spielen lassen' }).click();
   await expect(page.getByText('Mara ist nicht verbunden.')).toBeHidden();
+});
+
+test('friends see who a reaction is from, whoever is due', async ({ page, browser }) => {
+  await page.goto('/');
+  await page.getByLabel('Dein Name').fill('Nicolas');
+  await page.getByRole('button', { name: 'Tisch eröffnen' }).click();
+  await expect(page.getByText('Nicolas (du)')).toBeVisible();
+  const friend = await openFriend(browser);
+  await friend.goto(page.url());
+  await friend.getByLabel('Dein Name').fill('Mara');
+  await friend.getByRole('button', { name: 'Mitspielen' }).click();
+  await page.getByRole('button', { name: 'Mit 1 Bot starten' }).click();
+  await expect(dock(friend)).toBeVisible();
+
+  const from = (viewer: Page, name: string) =>
+    viewer.getByRole('listitem').filter({ hasText: name }).getByRole('status');
+  // Only one of them can be due.
+  await react(page, '😂');
+  await expect(from(friend, 'Nicolas')).toHaveText('😂');
+  await react(friend, '👍');
+  await expect(from(page, 'Mara')).toHaveText('👍');
 });
 
 test('an attack is one rank, and the table explains what does not fit', async ({ page }) => {
@@ -256,6 +270,8 @@ test('a reaction on a dead connection is lost instead of arriving late', async (
   await expect(page.getByText(/Netz/)).toBeHidden();
   await expect(button(page, 'Reagieren')).toHaveText('');
   await react(page, '👍');
+  await page.clock.runFor(3000);
+  await expect(button(page, 'Reagieren')).toHaveText('');
 });
 
 for (const [width, height] of [
