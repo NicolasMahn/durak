@@ -13,11 +13,12 @@
   max-width: 130px;
 }
 
-/* Hangs from the name, so it hides neither how many cards somebody holds nor who they are. */
+/* Fills the backs down to the number, so the number, the name and the table stay visible. */
 .reaction {
+  --bubble: calc(var(--card) * 0.85 + 7px);
+
   position: absolute;
-  z-index: 6;
-  top: calc(100% + 2px);
+  top: -7px;
   left: 50%;
   translate: -50%;
   pointer-events: none;
@@ -125,7 +126,8 @@
     0 0 0 4.5px var(--text);
 }
 
-.seat[data-active='true'] .held {
+.seat[data-active='true'] .held,
+.seat[data-active='true'] + .reaction {
   transform: translateY(-3px);
 }
 

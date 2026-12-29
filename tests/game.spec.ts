@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import type { ServerMessage } from '../src/shared/protocol';
 import { BROWSERS, TABLES } from './tables';
 
 const dock = (page: Page) => page.getByRole('region', { name: 'Deine Karten' });
@@ -256,6 +257,44 @@ test('a reaction on a dead connection is lost instead of arriving late', async (
   await expect(button(page, 'Reagieren')).toHaveText('');
   await react(page, '👍');
 });
+
+for (const [width, height] of [
+  [375, 667],
+  [667, 375],
+  [1024, 768],
+] as const) {
+  test(`reactions hide no number, name or trump among six players (${width}×${height})`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    // Without the animation the bubbles have their final size at once.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    let receive: (message: ServerMessage) => void = () => {};
+    await page.routeWebSocket(/live$/, (browser) => {
+      browser.connectToServer();
+      receive = (message) => browser.send(JSON.stringify(message));
+    });
+    await sitDown(page, 'crowded');
+    for (const seat of [1, 2, 3, 4, 5]) receive({ type: 'reaction', seat, reaction: '👍' });
+
+    const others = page.getByRole('listitem').filter({ has: page.getByRole('status') });
+    await expect(others.getByRole('status')).toHaveText(['👍', '👍', '👍', '👍', '👍']);
+    const overlaps = await others.evaluateAll((seats) =>
+      seats.map((seat) => {
+        const box = (selector: string) => {
+          const element = seat.querySelector(selector);
+          if (!element) throw new Error(`No ${selector}`);
+          return element.getBoundingClientRect();
+        };
+        const bubble = box('[role=status] > *');
+        const number = box('[aria-label$=" Karten"]');
+        return { top: bubble.top < 0, number: bubble.bottom > number.top + 1 };
+      }),
+    );
+    // The name and the table begin below the number.
+    expect(overlaps).toEqual(Array(5).fill({ top: false, number: false }));
+  });
+}
 
 test('the open choice of reactions is never in the way of the cards', async ({ page }) => {
   await sitDown(page, 'reacting');

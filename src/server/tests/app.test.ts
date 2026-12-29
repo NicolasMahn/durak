@@ -479,7 +479,9 @@ test('a reaction reaches everybody at its own table, whoever is due, and nobody 
   waiting.send(forged);
   await due.when(({ reactions }) => reactions.length === 1);
   due.send({ type: 'react', reaction: '👍' });
-  await waiting.when(({ reactions }) => reactions.length === 2);
+  await Promise.all(
+    clients.map((client) => client.when(({ reactions }) => reactions.length === 2)),
+  );
   for (const client of clients) {
     assert.deepEqual(client.reactions, [
       [waiting.room.seat, '😂'],

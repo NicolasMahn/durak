@@ -36,14 +36,16 @@
 }
 
 .bubble {
+  --size: var(--bubble, 36px);
+
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: var(--size);
+  height: var(--size);
   border-radius: 50%;
   background: var(--paper);
   box-shadow: var(--shadow-card);
-  font-size: 23px;
+  font-size: calc(var(--size) * 0.66);
   line-height: 1;
   animation: arrive 0.25s ease-out;
 }
