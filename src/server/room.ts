@@ -59,12 +59,14 @@ export interface RoomOptions extends RoomPace {
   onEmpty: (code: string) => void;
 }
 
-type Step = 'settle' | 'accuse' | 'move';
+type Step = 'settle' | 'finish' | 'accuse' | 'move';
 
 /** How long each step takes, measured in the time a bot thinks. */
 const STEP_LENGTH: Record<Step, number> = {
   /** Beaten cards stay long enough to be seen. */
   settle: 0.8,
+  /** The result covers the table. Everybody wants to see how the round ended first. */
+  finish: 2,
   /** Catching a cheater is the fun of it, so the people at the table get to be first. */
   accuse: 3,
   move: 1,
@@ -381,7 +383,7 @@ export class Room {
   #nextStep(): Step | null {
     const { game } = this.#state;
     if (!game?.round.bout) return null;
-    if (isSettled(game)) return 'settle';
+    if (isSettled(game)) return clearTable(game).round.bout ? 'settle' : 'finish';
     const move = this.#nextBotMove();
     return move && (move.action.type === 'accuse' ? 'accuse' : 'move');
   }
