@@ -356,6 +356,20 @@ test('once the attacker is done, the others get the whole time to throw somethin
   );
 });
 
+test('the cards that end a round stay long enough to be seen', () => {
+  withClock(
+    ['8c', '9c', 'Jc'],
+    ({ wait, now }) => {
+      wait(1900);
+      assert.deepEqual(now().cards, ids('8c 9c'));
+    },
+    { type: 'attack', cards: ids('8c') },
+    { type: 'beat', card: id('9c'), target: id('8c') },
+    { type: 'done', seen: 2 },
+    { type: 'done', seen: 2 },
+  );
+});
+
 test('nobody gets more time because somebody else is done sooner', () => {
   withClock(
     ['8c 7s', '9c Qd Kd', '9s Jc'],
