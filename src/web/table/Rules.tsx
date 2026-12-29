@@ -48,9 +48,9 @@ export function Rules({ options }: { options: TableOptions }) {
           {cheating === 'anything' && (
             <p>
               Über die Maske kannst du einmal pro Angriff eine Karte verschwinden lassen, jemandem
-              unterschieben, gegen den Trumpf tauschen oder jemandem in die Karten schauen. Wer
-              genau hinsieht, sieht es. Tippe auf den Spieler, um ihn zu beschuldigen. Das geht bis
-              zum Ende des nächsten Angriffs.
+              unterschieben, gegen den Trumpf tauschen oder jemandem in die Karten schauen. Die
+              anderen sehen dabei kurz eine Maske an dir, aber nicht die Karte. Tippe auf den
+              Spieler, um ihn zu beschuldigen. Das geht bis zum Ende des nächsten Angriffs.
             </p>
           )}
           <p>

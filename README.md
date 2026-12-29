@@ -32,7 +32,7 @@ Everybody at the table can send one of eight reactions at any time, also when it
 | `src/web`    | The React interface. Uses the same rule checks to explain a move before it is made. |
 | `src/shared` | The messages between the two.                                                       |
 
-ESLint enforces these borders. The browser only ever receives what its player may see (`viewFor`), and the bots decide from the same view. A trick reaches the others only as a glimpse without the card, the way they could have noticed it.
+ESLint enforces these borders. The browser only ever receives what its player may see (`viewFor`), and the bots decide from the same view. A trick reaches the others only as a glimpse without the card. The table shows it once, for a moment and in the colour of cheating, and waits with that for a player whose screen was off.
 
 Each table is a small JSON file in `DATA_DIR`, so games survive a restart. Tables nobody used for 14 days are deleted. When the saved shape changes, raise `FORMAT` in `src/server/store.ts`.
 

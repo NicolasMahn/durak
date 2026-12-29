@@ -420,6 +420,31 @@ test('a card disappears under the table, once per attack', async ({ page }) => {
   await expect(tricks).toContainText('Nur ein Trick pro Angriff.');
 });
 
+for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+  test(`the others see who looks at whose cards, once (motion: ${reducedMotion})`, async ({
+    page,
+    browser,
+  }) => {
+    const code = await sitDown(page, reducedMotion === 'reduce' ? 'peekingStill' : 'peeking');
+    const friend = await openFriend(browser);
+    await friend.emulateMedia({ reducedMotion });
+    await friend.goto(`/${code}`);
+    await friend.getByLabel('Dein Name').fill('Mara');
+    await friend.getByRole('button', { name: 'Mitspielen' }).click();
+    await expect(dock(friend)).toBeVisible();
+
+    await button(page, 'Schummeln').click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Mara' }).click();
+    const glimpse = friend.getByRole('img', { name: 'Nicolas schaut dir in die Karten' });
+    await expect(glimpse).toBeVisible();
+    await expect(glimpse).toHaveCount(0);
+
+    await friend.getByRole('button', { name: 'Nicolas beschuldigen' }).click();
+    await button(friend, 'Erwischt!').click();
+    await expect(friend.getByRole('alert')).toHaveText('Du hast Nicolas beim Schummeln erwischt!');
+  });
+}
+
 test('the last one with cards is the fool, and wears the cap in the next round', async ({
   page,
 }) => {

@@ -17,6 +17,8 @@ export const TABLES = {
   wrongCard: 'GGGG',
   suspicion: 'HHHH',
   tricks: 'JJJJ',
+  peeking: 'BCDF',
+  peekingStill: 'BCDG',
   lastCard: 'KKKK',
   clock: 'LLLL',
   dragging: 'MMMM',
@@ -54,6 +56,9 @@ const passing = () =>
     attack('8c'),
   );
 
+// Only two players, so no bot can accuse before the test does.
+const peeking = () => table({ hands: ['8c 10s Kd', '7d Qd'], stock: 12, options: sly });
+
 /** Seat 0 is the person in the browser, the others are bots. */
 const GAMES: Record<keyof typeof TABLES, () => Game> = {
   attack: () => table({ hands: ['7c 7d 9s Qh', '8s 8h Jc Kd', '6s 6d 10s'], stock: 12 }),
@@ -81,6 +86,8 @@ const GAMES: Record<keyof typeof TABLES, () => Game> = {
     return play(play(start, 0, attack('8c')), 1, beat('7d', '8c'));
   },
   tricks: () => table({ hands: ['8c 10s 6h', '7d Qd', 'Js 9s'], stock: 12, options: sly }),
+  peeking,
+  peekingStill: peeking,
   lastCard: () => table({ hands: ['8c', '7d Qd'] }),
   clock: () =>
     play(
