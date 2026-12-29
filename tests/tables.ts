@@ -30,6 +30,7 @@ export const TABLES = {
   crowded: 'TTTT',
   choosing: 'VVVV',
   narrow: 'XXXX',
+  largeAttack: 'WWWW',
   sideways: 'ZZZZ',
 } as const;
 
@@ -70,6 +71,16 @@ const GAMES: Record<keyof typeof TABLES, () => Game> = {
   narrow: passing,
   sideways: passing,
   crowded: () => table({ hands: ['7c Qh', '8s 8h', '6s 6d', '9c 9d', 'Js Jd', 'Kc Kd'] }),
+  largeAttack: () =>
+    play(
+      table({
+        hands: ['9c 9d 9h 9s 10c 10d 10h 10s Jc Jd Jh Js', 'Qc Qd Qh Qs', '8c 8d 8h 8s 7c'],
+        attacker: 2,
+        stock: 3,
+      }),
+      2,
+      attack('8c 8d 8h 8s'),
+    ),
   defence,
   dragging: defence,
   passing,

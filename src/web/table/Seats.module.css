@@ -1,5 +1,8 @@
 .seats {
   --card: 23px;
+  /* As high as the seat is wide, so neighbours who react at the same time overlap a little. */
+  --reaction: min(9dvh, 84px, 100cqi);
+  --count-top: calc(var(--card) * 0.97);
   display: flex;
   justify-content: center;
   gap: 4px;
@@ -8,19 +11,25 @@
 
 .seats > li {
   position: relative;
+  container-type: inline-size;
   flex: 1 1 0;
   min-width: 0;
   max-width: 130px;
 }
 
-/* Fills the backs down to the number, so the number, the name and the table stay visible. */
+/* Ends above the number. The seat keeps this room free, so nothing moves when a reaction comes. */
 .reaction {
   position: absolute;
   top: -7px;
   left: 50%;
-  font-size: calc(var(--card) * 0.92 + 7.5px);
+  font-size: var(--reaction);
   translate: -50%;
   pointer-events: none;
+}
+
+.reaction > svg {
+  transform-origin: bottom;
+  animation: arrive 0.25s ease-out;
 }
 
 .seat {
@@ -35,6 +44,7 @@
   display: block;
   width: 100%;
   height: calc(var(--card) * 2.05);
+  margin-top: calc(var(--reaction) - var(--count-top) - 3px);
   transition: transform 0.2s;
 }
 
@@ -48,7 +58,7 @@
 
 .count {
   position: absolute;
-  top: calc(var(--card) * 0.97);
+  top: var(--count-top);
   left: 50%;
   min-width: 26px;
   padding: 1px 6px;
@@ -74,11 +84,11 @@
 
 .cap {
   position: absolute;
-  top: -8px;
-  left: calc(50% - var(--card) * 1.5);
+  top: calc(var(--count-top) + 1px);
+  left: calc(50% - 35px);
   display: block;
-  height: 24px;
-  transform: rotate(-22deg);
+  height: 20px;
+  transform: rotate(-12deg);
 }
 
 .name {
@@ -140,6 +150,14 @@
   opacity: 0.55;
 }
 
+/* Never larger than at the end, so it stays off the number on its way, too. */
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+
 @keyframes pop {
   40% {
     transform: scale(1.25);
@@ -149,6 +167,8 @@
 @media (min-width: 760px) and (min-height: 481px) {
   .seats {
     --card: 36px;
+    /* A low window needs its height for the attack. */
+    --reaction: clamp(54px, 30dvh - 130px, 110px);
     gap: 16px;
   }
 
@@ -166,7 +186,35 @@
   }
 }
 
+/* A phone on its side has no height to spare, so the reaction gets the room beside the number. */
+@media (max-height: 480px) and (min-width: 560px) {
+  .seats {
+    --hand: 80px;
+    --beside: calc(var(--hand) / 2 + 21px);
+    --reaction: min(54px, (100cqi - var(--beside)) * 46 / 60);
+  }
+
+  .seats[data-crowded='true'] {
+    --hand: 54px;
+  }
+
+  .seat {
+    justify-items: start;
+  }
+
+  .held {
+    width: var(--hand);
+    margin-top: 0;
+  }
+
+  .reaction {
+    left: var(--beside);
+    translate: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .reaction > svg,
   .count {
     animation: none;
   }

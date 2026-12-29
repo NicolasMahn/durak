@@ -59,7 +59,7 @@ export function Seats({ view, seats, reactions, suspect, onSeat }: Props) {
                 )}
                 {seat === lastDurak && (
                   <span className={styles.cap}>
-                    <FoolsCap size={24} label="Durak der letzten Runde" />
+                    <FoolsCap size={20} label="Durak der letzten Runde" />
                   </span>
                 )}
               </span>
