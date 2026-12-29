@@ -8,17 +8,6 @@
   animation: appear var(--duration) both;
 }
 
-.trail {
-  position: absolute;
-  width: 100%;
-  height: 100%;
-  fill: none;
-  stroke: var(--sly);
-  stroke-width: 4;
-  stroke-linecap: round;
-  stroke-dasharray: 1 10;
-}
-
 .culprit,
 .eye,
 .card {

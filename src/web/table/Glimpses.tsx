@@ -42,16 +42,14 @@ function onVisibilityChange(listener: () => void): () => void {
   return () => document.removeEventListener('visibilitychange', listener);
 }
 
-/** A trail in the colour of cheating, and what moves along it. */
+/** A mask on whoever did it, and what moves from there to where it went. */
 function Scene({ glimpse, label, onEnd }: { glimpse: Glimpse; label: string; onEnd: () => void }) {
   const scene = useRef<HTMLDivElement>(null);
-  const trail = useRef<SVGPathElement>(null);
   const { type, seat } = glimpse;
   const place = placeOfTrick(glimpse);
 
   useLayoutEffect(() => {
     const path = pathBetween(`seat-${seat}`, place);
-    trail.current?.setAttribute('d', path);
     scene.current?.style.setProperty('--path', `path("${path}")`);
   }, [seat, place]);
 
@@ -65,9 +63,6 @@ function Scene({ glimpse, label, onEnd }: { glimpse: Glimpse; label: string; onE
         if (target === currentTarget) onEnd();
       }}
     >
-      <svg className={styles.trail}>
-        <path ref={trail} />
-      </svg>
       <span className={styles.culprit}>
         <VenetianMask size={22} />
       </span>
@@ -101,7 +96,7 @@ function placeOfTrick({ type, target }: Glimpse): string {
   }
 }
 
-/** Hangs through a little, so it does not run across the numbers between two neighbours. */
+/** Hangs through a little, so nothing moves straight across the two hands of neighbours. */
 function pathBetween(start: string, end: string): string {
   const [from, to] = [start, end].map((place) => {
     const { left, top, width, height } = placeOf(place)?.getBoundingClientRect() ?? new DOMRect();
