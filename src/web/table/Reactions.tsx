@@ -21,7 +21,7 @@ interface LatestProps {
 export function ReactionPicker({ reactions, me, onReact }: PickerProps) {
   const [isOpen, setOpen] = useState(false);
   const picker = useRef<HTMLDivElement>(null);
-  const sent = reactionOf(reactions, me);
+  const sent = latestOf(reactions, me)?.reaction;
 
   // Any other tap closes the choice and still does what it was meant for, so it never costs time.
   useEffect(() => {
@@ -77,10 +77,10 @@ export function ReactionPicker({ reactions, me, onReact }: PickerProps) {
 
 /** What somebody just sent, if anything. */
 export function LatestReaction({ reactions, seat }: LatestProps) {
-  const reaction = reactionOf(reactions, seat);
-  return reaction && <ReactionArt reaction={reaction} />;
+  const shown = latestOf(reactions, seat);
+  return shown && <ReactionArt key={shown.id} reaction={shown.reaction} />;
 }
 
-function reactionOf(reactions: readonly ShownReaction[], seat: Seat): Reaction | undefined {
-  return reactions.find((shown) => shown.seat === seat)?.reaction;
+function latestOf(reactions: readonly ShownReaction[], seat: Seat): ShownReaction | undefined {
+  return reactions.find((shown) => shown.seat === seat);
 }

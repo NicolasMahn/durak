@@ -275,11 +275,12 @@ test('a reaction on a dead connection is lost instead of arriving late', async (
 });
 
 for (const [width, height] of [
+  [320, 568],
   [375, 667],
   [667, 375],
   [1024, 768],
 ] as const) {
-  test(`reactions hide neither numbers nor names among six players (${width}×${height})`, async ({
+  test(`reactions hide nothing and move nothing among six players (${width}×${height})`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height });
@@ -291,29 +292,38 @@ for (const [width, height] of [
       receive = (message) => browser.send(JSON.stringify(message));
     });
     await sitDown(page, 'crowded');
-    for (const seat of [1, 2, 3, 4, 5]) receive({ type: 'reaction', seat, reaction: 'slam' });
 
-    const others = page.getByRole('listitem').filter({ has: page.getByRole('status') });
-    await expect(others.getByRole('status').getByLabel('Zack!')).toHaveCount(5);
-    const overlaps = await others.evaluateAll((seats) =>
-      seats.map((seat) => {
-        const box = (selector: string) => {
-          const element = seat.querySelector(selector);
-          if (!element) throw new Error(`No ${selector}`);
-          return element.getBoundingClientRect();
-        };
-        const reaction = box('[role=status]');
-        const number = box('[aria-label$=" Karten"]');
-        const place = seat.getBoundingClientRect();
-        return {
-          top: reaction.top < 0,
-          number: reaction.bottom > number.top + 1,
-          neighbours: reaction.left < place.left || reaction.right > place.right,
-        };
-      }),
-    );
-    // The name and the table begin below the number.
-    expect(overlaps).toEqual(Array(5).fill({ top: false, number: false, neighbours: false }));
+    const boxes = (locator: Locator) =>
+      locator.evaluateAll((elements) =>
+        elements.map((element) => {
+          const { left, top, right, bottom } = element.getBoundingClientRect();
+          return { left, top, right, bottom };
+        }),
+      );
+    const seats = page.locator('header').getByRole('listitem');
+    const numbers = seats.getByLabel(/ Karten$/);
+    const names = seats.getByText(/^(Erna|Ben|Otto|Cleo|Hilde)$/);
+    const facts = numbers.or(names).or(page.locator('[data-place=stock], [data-place=discard]'));
+    await expect(facts).toHaveCount(12);
+    const before = await boxes(facts);
+
+    for (const seat of [1, 2, 3, 4, 5]) receive({ type: 'reaction', seat, reaction: 'slam' });
+    const reactions = seats.getByLabel('Zack!');
+    await expect(reactions).toHaveCount(5);
+    expect(await boxes(facts)).toEqual(before);
+
+    for (const reaction of await boxes(reactions)) {
+      expect(reaction.top).toBeGreaterThanOrEqual(0);
+      expect(reaction.left).toBeGreaterThanOrEqual(0);
+      const hidden = before.filter(
+        (fact) =>
+          fact.left < reaction.right &&
+          fact.right > reaction.left &&
+          fact.top < reaction.bottom &&
+          fact.bottom > reaction.top,
+      );
+      expect(hidden).toEqual([]);
+    }
   });
 }
 

@@ -46,3 +46,10 @@
     margin: 0 auto;
   }
 }
+
+/* Two rows of large cards would lie on the piles of a short phone. */
+@media (max-width: 480px) and (max-height: 720px) {
+  .field:has(> :nth-child(4)) {
+    --card: max(48px, 8.4dvh);
+  }
+}
