@@ -28,8 +28,8 @@ const TONES: Record<Reaction, string> = {
 };
 
 /**
- * Playing cards with a face, drawn for the 30 pixels they get over the cards of an opponent: few
- * lines, all of them thick, and an outline that sets them off from the backs behind them.
+ * Playing cards with a face, drawn to be read at a small size: few lines, all of them thick, and an
+ * outline that sets them off from the backs behind them.
  */
 const DRAWINGS: Record<Reaction, ReactNode> = {
   growl: (

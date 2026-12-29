@@ -28,11 +28,7 @@ export function Seats({ view, seats, reactions, suspect, onSeat }: Props) {
   const isCrowded = others.length > 4;
   const lastDurak = results.at(bout ? -1 : -2)?.durak ?? null;
   return (
-    <ul
-      className={styles.seats}
-      data-crowded={isCrowded}
-      style={{ '--others': others.length } as CSSProperties}
-    >
+    <ul className={styles.seats} data-crowded={isCrowded}>
       {others.map((seat) => {
         const occupant = seats[seat];
         if (!occupant) return null;

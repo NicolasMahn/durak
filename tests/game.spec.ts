@@ -327,6 +327,18 @@ for (const [width, height] of [
   });
 }
 
+test('a large attack stays off the piles when the hand is large, too', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await sitDown(page, 'largeAttack');
+  const cards = page.getByRole('main').getByLabel(/ 8 von Ben/);
+  await expect(cards).toHaveCount(4);
+  const stock = await page.locator('[data-place=stock]').boundingBox();
+  if (!stock) throw new Error('The stock is missing.');
+  for (const card of await cards.all()) {
+    expect((await card.boundingBox())?.y).toBeGreaterThanOrEqual(stock.y + stock.height);
+  }
+});
+
 test('the open choice of reactions is never in the way of the cards', async ({ page }) => {
   await sitDown(page, 'choosing');
   await button(page, 'Reagieren').click();

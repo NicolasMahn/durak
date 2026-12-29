@@ -1,24 +1,20 @@
 .seats {
   --card: 23px;
-  --gap: 4px;
-  --widest: 130px;
-  --seat: min(var(--widest), (100cqi - (var(--others) - 1) * var(--gap)) / var(--others));
-  /* Neighbours who react at the same time may touch, since the pictures are narrower at the top. */
-  --reaction: min(9dvh, 84px, var(--seat) * 1.3 / var(--reaction-shape));
-  --reaction-shape: calc(60 / 46);
+  /* As high as the seat is wide, so neighbours who react at the same time overlap a little. */
+  --reaction: min(9dvh, 84px, 100cqi);
   --count-top: calc(var(--card) * 0.97);
-  container-type: inline-size;
   display: flex;
   justify-content: center;
-  gap: var(--gap);
+  gap: 4px;
   list-style: none;
 }
 
 .seats > li {
   position: relative;
+  container-type: inline-size;
   flex: 1 1 0;
   min-width: 0;
-  max-width: var(--widest);
+  max-width: 130px;
 }
 
 /* Ends above the number. The seat keeps this room free, so nothing moves when a reaction comes. */
@@ -171,9 +167,13 @@
 @media (min-width: 760px) and (min-height: 481px) {
   .seats {
     --card: 36px;
-    --gap: 16px;
-    --widest: 170px;
-    --reaction: min(13dvh, 110px);
+    /* A low window needs its height for the attack. */
+    --reaction: clamp(54px, 30dvh - 130px, 110px);
+    gap: 16px;
+  }
+
+  .seats > li {
+    max-width: 170px;
   }
 
   .count {
@@ -190,8 +190,8 @@
 @media (max-height: 480px) and (min-width: 560px) {
   .seats {
     --hand: 80px;
-    --beside: calc(var(--hand) / 2 + 17px);
-    --reaction: min(54px, (var(--seat) - var(--beside)) / var(--reaction-shape));
+    --beside: calc(var(--hand) / 2 + 21px);
+    --reaction: min(54px, (100cqi - var(--beside)) * 46 / 60);
   }
 
   .seats[data-crowded='true'] {
