@@ -14,7 +14,8 @@ export default defineConfig({
   projects: [
     { name: 'chromium', use: { ...devices['Pixel 7'] } },
     // WebKit needs system libraries that Playwright only installs on Ubuntu, so CI covers iPhones.
-    ...(process.env.CI ? [{ name: 'webkit', use: { ...devices['iPhone 14'] } }] : []),
+    // It draws without a graphics card, which keeps both cores busy with a single test.
+    ...(process.env.CI ? [{ name: 'webkit', workers: 1, use: { ...devices['iPhone 14'] } }] : []),
   ],
   webServer: {
     command: 'npx tsx tests/server.ts',
