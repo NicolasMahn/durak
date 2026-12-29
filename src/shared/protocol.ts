@@ -15,7 +15,23 @@ export interface ClientRequest {
 }
 
 /** A connection says `hello` first. Everything after that comes from the player it named. */
-export type ClientMessage = { type: 'hello'; token: string } | { type: 'ping' } | PlayerMessage;
+export type ClientMessage =
+  { type: 'hello'; token: string } | { type: 'ping' } | ReactMessage | PlayerMessage;
+
+export const REACTIONS = ['👍', '👏', '😂', '😮', '😅', '😢', '😍', '🎉'] as const;
+export type Reaction = (typeof REACTIONS)[number];
+
+/** The server drops what a player sends sooner than this after their last reaction. */
+export const REACTION_PAUSE_MS = 2000;
+
+/**
+ * Not a `PlayerMessage`, because a reaction only counts in its moment: the browser never sends it
+ * again, and the table does not remember it.
+ */
+export interface ReactMessage {
+  type: 'react';
+  reaction: Reaction;
+}
 
 export type PlayerMessage =
   | { type: 'sit'; seat: Seat }
@@ -44,7 +60,9 @@ export type RoomFault =
 export type Refusal = Fault | RoomFault;
 
 export type ServerMessage =
-  { type: 'room'; room: RoomView } | { type: 'answer'; id: string; refusal: Refusal | null };
+  | { type: 'room'; room: RoomView }
+  | { type: 'answer'; id: string; refusal: Refusal | null }
+  | { type: 'reaction'; seat: Seat; reaction: Reaction };
 
 export interface SeatView {
   name: string;

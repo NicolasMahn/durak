@@ -35,7 +35,9 @@ export function Room({ code, token, onLeave, onSeatLost }: Props) {
           game={room.game}
           refusal={state.refusal}
           isWaiting={state.isWaiting}
+          reactions={state.reactions}
           send={connection.send}
+          onReact={state.status === 'open' ? connection.react : null}
           onLeave={leave}
         />
       ) : (

@@ -6,13 +6,15 @@ import { seatsOf, type Seat, type TableOptions } from '../game/options';
 import { dueSeats, faultOf, isCheat } from '../game/rules';
 import type { Action, Game } from '../game/types';
 import { publicView, viewFor } from '../game/view';
-import type {
-  PlayerMessage,
-  RoomFault,
-  RoomInvitation,
-  RoomView,
-  SeatView,
-  ServerMessage,
+import {
+  REACTION_PAUSE_MS,
+  type PlayerMessage,
+  type Reaction,
+  type RoomFault,
+  type RoomInvitation,
+  type RoomView,
+  type SeatView,
+  type ServerMessage,
 } from '../shared/protocol';
 
 interface Human {
@@ -94,6 +96,8 @@ export class Room {
   /** By token. Somebody whose connection just broke stays in here until they count as away. */
   readonly #connections = new Map<string, Set<Send>>();
   readonly #gaps = new Map<string, NodeJS.Timeout>();
+  /** By token, when somebody last reacted. */
+  readonly #reactedAt = new Map<string, number>();
   /** What happens on its own next. */
   #next: { step: Step; timer: NodeJS.Timeout } | null = null;
   #clock: { moment: string; people: Seat[]; endsAt: number; timer: NodeJS.Timeout } | null = null;
@@ -201,6 +205,23 @@ export class Room {
     this.#changed();
   }
 
+  /**
+   * Shows a reaction to everybody who is here now. It bypasses the state of the table, so it can
+   * neither touch the game and its clock nor reach somebody who connects later.
+   */
+  react(token: string, from: Send, reaction: Reaction): void {
+    const seat = this.#seatOf(token);
+    // What an older connection still delivers was sent before the player came back on a new one.
+    const isCurrent = [...(this.#connections.get(token) ?? [])].at(-1) === from;
+    if (seat === null || !isCurrent) return;
+    const now = Date.now();
+    if (now - (this.#reactedAt.get(token) ?? -Infinity) < REACTION_PAUSE_MS) return;
+    this.#reactedAt.set(token, now);
+    for (const sends of this.#connections.values()) {
+      for (const send of sends) send({ type: 'reaction', seat, reaction });
+    }
+  }
+
   /** Ends the table's activity. Connections that end later no longer change it. */
   close(): void {
     this.#isClosed = true;
@@ -277,6 +298,7 @@ export class Room {
     seats[seat] = game && occupant ? { kind: 'bot', name: occupant.name } : null;
     this.#state.ready = this.#state.ready.filter((other) => other !== seat);
     this.#connections.delete(token);
+    this.#reactedAt.delete(token);
     this.#continueIfReady();
   }
 

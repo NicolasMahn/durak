@@ -1,0 +1,33 @@
+/* Not positioned, because the choice spreads over the row around it. */
+.picker {
+  display: grid;
+  place-items: center;
+}
+
+.toggle {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--text-soft);
+  font-size: 26px;
+  line-height: 1;
+}
+
+.choices {
+  position: absolute;
+  z-index: 8;
+  inset: var(--choices-inset, 0);
+  display: grid;
+  grid-template-columns: repeat(var(--choices-columns, 8), 1fr);
+  align-items: center;
+  border-radius: var(--radius);
+  background: var(--felt-raised);
+}
+
+.choices button {
+  height: 100%;
+  min-height: 44px;
+  font-size: 26px;
+  line-height: 1;
+}

@@ -1,22 +1,26 @@
 import type { ReactNode } from 'react';
 import type { Cheat, PlayerView } from '../../game/types';
-import type { PlayerMessage, RoomView } from '../../shared/protocol';
+import type { PlayerMessage, Reaction, RoomView } from '../../shared/protocol';
+import type { ShownReaction } from '../connection';
 import { Button } from '../ui/Button';
 import { Sheet } from '../ui/Sheet';
 import { CardChip, CardChips } from './CardFace';
 import { FoolsCap } from './FoolsCap';
 import { listNames, nameOf } from './presentation';
+import { ReactionPicker } from './Reactions';
 import styles from './sheets.module.css';
 import { Tally } from './Tally';
 
 interface Props {
   room: RoomView;
   game: PlayerView;
+  reactions: readonly ShownReaction[];
   send: (message: PlayerMessage) => void;
+  onReact: ((reaction: Reaction) => void) | null;
   onLeave: () => void;
 }
 
-export function RoundOver({ room, game, send, onLeave }: Props) {
+export function RoundOver({ room, game, reactions, send, onReact, onLeave }: Props) {
   const isReady = room.ready.includes(room.seat);
   const missing = room.seats.flatMap((seat, index) =>
     seat?.kind === 'human' && seat.connected && !room.ready.includes(index) ? [seat.name] : [],
@@ -38,7 +42,7 @@ export function RoundOver({ room, game, send, onLeave }: Props) {
               ? 'Du bist der Durak!'
               : `${nameOf(room.seats, durak)} ist der Durak!`}
         </p>
-        <Tally view={game} seats={room.seats} />
+        <Tally view={game} seats={room.seats} reactions={reactions} />
         {unnoticed.length > 0 && (
           <div className={styles.confessions}>
             <p>Das hat keiner gemerkt:</p>
@@ -49,9 +53,14 @@ export function RoundOver({ room, game, send, onLeave }: Props) {
             </ul>
           </div>
         )}
-        <Button tone="primary" disabled={isReady} onClick={() => send({ type: 'ready' })}>
-          {isReady && missing.length > 0 ? `Warten auf ${listNames(missing)} …` : 'Noch eine Runde'}
-        </Button>
+        <div className={styles.again}>
+          <Button tone="primary" disabled={isReady} onClick={() => send({ type: 'ready' })}>
+            {isReady && missing.length > 0
+              ? `Warten auf ${listNames(missing)} …`
+              : 'Noch eine Runde'}
+          </Button>
+          <ReactionPicker reactions={reactions} me={game.seat} onReact={onReact} />
+        </div>
         <Button onClick={onLeave}>Tisch verlassen</Button>
       </div>
     </Sheet>

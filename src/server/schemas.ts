@@ -10,7 +10,7 @@ import {
   type TableOptions,
 } from '../game/options';
 import type { Action } from '../game/types';
-import type { ClientRequest } from '../shared/protocol';
+import { REACTIONS, type ClientRequest } from '../shared/protocol';
 
 export const nameSchema = z.string().trim().min(1).max(16);
 /** The browser makes it up, so it can ask for the same seat again if the answer got lost. */
@@ -48,6 +48,7 @@ const actionSchema = z.discriminatedUnion('type', [
 const messageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('hello'), token: z.string().max(64) }),
   z.object({ type: z.literal('ping') }),
+  z.object({ type: z.literal('react'), reaction: z.enum(REACTIONS) }),
   z.object({ type: z.literal('sit'), seat }),
   z.object({ type: z.literal('start') }),
   z.object({

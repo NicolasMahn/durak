@@ -19,6 +19,10 @@ Cheating is an option with three steps: nobody cheats, wrong cards, or every tri
 - There is one trick per attack, and the last card cannot disappear.
 - What nobody noticed comes out when the round is over.
 
+## Reactions
+
+Everybody at the table can send one of eight emojis at any time, also when it is not their turn. The server decides who sent it and passes it on to that table, at most one every two seconds per player. A reaction is never saved or sent again, so it does not turn up after a reconnect.
+
 ## How it is built
 
 | Folder       | What it does                                                                        |

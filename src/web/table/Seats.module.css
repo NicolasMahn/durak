@@ -7,9 +7,21 @@
 }
 
 .seats > li {
+  position: relative;
   flex: 1 1 0;
   min-width: 0;
   max-width: 130px;
+}
+
+/* Fills the backs down to the number, so the number, the name and the table stay visible. */
+.reaction {
+  position: absolute;
+  top: -7px;
+  left: 50%;
+  font-size: calc(var(--card) * 0.7 + 6px);
+  line-height: 1.2;
+  translate: -50%;
+  pointer-events: none;
 }
 
 .seat {
@@ -114,7 +126,8 @@
     0 0 0 4.5px var(--text);
 }
 
-.seat[data-active='true'] .held {
+.seat[data-active='true'] .held,
+.seat[data-active='true'] + .reaction {
   transform: translateY(-3px);
 }
 

@@ -1,11 +1,21 @@
 import {
   CLOSE_UNKNOWN,
+  REACTION_PAUSE_MS,
   type ClientRequest,
   type PlayerMessage,
+  type Reaction,
   type Refusal,
   type RoomView,
   type ServerMessage,
 } from '../shared/protocol';
+import type { Seat } from '../game/options';
+
+export interface ShownReaction {
+  /** Tells two equal reactions in a row apart. */
+  id: number;
+  seat: Seat;
+  reaction: Reaction;
+}
 
 export interface ConnectionState {
   status: 'connecting' | 'open' | 'lost';
@@ -14,6 +24,8 @@ export interface ConnectionState {
   refusal: Refusal | null;
   /** A move is on its way, or waits for a connection. */
   isWaiting: boolean;
+  /** At most one for each seat, and only for a moment. */
+  reactions: readonly ShownReaction[];
 }
 
 /** Runs the screen update for a new table state. The table uses it to animate the cards. */
@@ -27,6 +39,8 @@ const RETRY_MS = [300, 1000, 2000, 4000];
 const PATIENCE_MS = [4000, 5000, 8000, 12_000];
 /** How often a quiet connection has to show that it still works. */
 const PING_MS = 4000;
+/** Longer than the server's pause, so whoever may react again is heard. */
+const REACTION_SHOWN_MS = REACTION_PAUSE_MS + 1000;
 
 const step = (steps: readonly number[], count: number) => steps[Math.min(count, steps.length - 1)];
 
@@ -42,7 +56,9 @@ export class RoomConnection {
     room: null,
     refusal: null,
     isWaiting: false,
+    reactions: [],
   };
+  #reactionCount = 0;
   #socket: WebSocket | null = null;
   /** What the server has not answered yet, in order. A new connection sends it again. */
   #unanswered: ClientRequest[] = [];
@@ -80,6 +96,16 @@ export class RoomConnection {
     socket.send(JSON.stringify(request));
     // Older requests are already being waited for.
     if (this.#unanswered.length === 1) this.#expectAnswer();
+  };
+
+  /** Without a connection the reaction is lost, because later it would make no sense. */
+  readonly react = (reaction: Reaction): void => {
+    if (this.#socket?.readyState !== WebSocket.OPEN) return;
+    const request: ClientRequest = {
+      id: crypto.randomUUID(),
+      message: { type: 'react', reaction },
+    };
+    this.#socket.send(JSON.stringify(request));
   };
 
   get #isLeaving(): boolean {
@@ -140,6 +166,8 @@ export class RoomConnection {
     const socket = new WebSocket(this.#url);
     const send = (request: ClientRequest) => socket.send(JSON.stringify(request));
     this.#socket = socket;
+    // What was sent before the gap is over.
+    this.#update({ reactions: [] });
     this.#expectAnswer();
     socket.onopen = () => {
       send({ id: crypto.randomUUID(), message: { type: 'hello', token: this.#token } });
@@ -150,6 +178,7 @@ export class RoomConnection {
       const message = JSON.parse(data) as ServerMessage;
       this.#failures = 0;
       if (message.type === 'room') this.#show(message.room);
+      else if (message.type === 'reaction') this.#showReaction(message);
       else this.#settle(message);
       if (this.#socket !== socket) return;
       if (this.#unanswered.length === 0) {
@@ -175,6 +204,17 @@ export class RoomConnection {
     this.#present(this.#state.room, room, () =>
       this.#update({ status: 'open', room, refusal: null }),
     );
+  }
+
+  #showReaction({ seat, reaction }: ServerMessage & { type: 'reaction' }): void {
+    // A phone that wakes up first gets what arrived while it slept.
+    if (document.visibilityState === 'hidden') return;
+    const shown = { id: this.#reactionCount++, seat, reaction };
+    const others = this.#state.reactions.filter((other) => other.seat !== seat);
+    this.#update({ reactions: [...others, shown] });
+    window.setTimeout(() => {
+      this.#update({ reactions: this.#state.reactions.filter(({ id }) => id !== shown.id) });
+    }, REACTION_SHOWN_MS);
   }
 
   #settle({ id, refusal }: ServerMessage & { type: 'answer' }): void {

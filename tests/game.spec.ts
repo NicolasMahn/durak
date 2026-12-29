@@ -1,4 +1,5 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
+import type { ServerMessage } from '../src/shared/protocol';
 import { BROWSERS, TABLES } from './tables';
 
 const dock = (page: Page) => page.getByRole('region', { name: 'Deine Karten' });
@@ -38,6 +39,19 @@ async function drag(page: Page, card: string, to: Locator) {
   await page.mouse.up();
 }
 
+/** A second person, on the same kind of device. */
+async function openFriend(browser: Browser) {
+  const { viewport, userAgent, hasTouch, isMobile } = test.info().project.use;
+  const context = await browser.newContext({ viewport, userAgent, hasTouch, isMobile });
+  return context.newPage();
+}
+
+async function react(page: Page, reaction: string) {
+  await button(page, 'Reagieren').click();
+  await button(page, reaction).click();
+  await expect(button(page, 'Reagieren')).toHaveText(reaction);
+}
+
 test('friends meet at a table by link, see its rules, and keep their seats after a reload', async ({
   page,
   browser,
@@ -56,9 +70,7 @@ test('friends meet at a table by link, see its rules, and keep their seats after
   await page.getByRole('button', { name: 'Tisch eröffnen' }).click();
   await expect(page.getByText('Nicolas (du)')).toBeVisible();
 
-  const { viewport, userAgent, hasTouch, isMobile } = test.info().project.use;
-  const context = await browser.newContext({ viewport, userAgent, hasTouch, isMobile });
-  const friend = await context.newPage();
+  const friend = await openFriend(browser);
   await friend.goto(page.url());
   await expect(friend.getByText('Nicolas wartet auf dich.')).toBeVisible();
   await expect(
@@ -89,6 +101,27 @@ test('friends meet at a table by link, see its rules, and keep their seats after
   await friend.close();
   await page.getByRole('button', { name: 'Bot spielen lassen' }).click();
   await expect(page.getByText('Mara ist nicht verbunden.')).toBeHidden();
+});
+
+test('friends see who a reaction is from, whoever is due', async ({ page, browser }) => {
+  await page.goto('/');
+  await page.getByLabel('Dein Name').fill('Nicolas');
+  await page.getByRole('button', { name: 'Tisch eröffnen' }).click();
+  await expect(page.getByText('Nicolas (du)')).toBeVisible();
+  const friend = await openFriend(browser);
+  await friend.goto(page.url());
+  await friend.getByLabel('Dein Name').fill('Mara');
+  await friend.getByRole('button', { name: 'Mitspielen' }).click();
+  await page.getByRole('button', { name: 'Mit 1 Bot starten' }).click();
+  await expect(dock(friend)).toBeVisible();
+
+  const from = (viewer: Page, name: string) =>
+    viewer.getByRole('listitem').filter({ hasText: name }).getByRole('status');
+  // Only one of them can be due.
+  await react(page, '😂');
+  await expect(from(friend, 'Nicolas')).toHaveText('😂');
+  await react(friend, '👍');
+  await expect(from(page, 'Mara')).toHaveText('👍');
 });
 
 test('an attack is one rank, and the table explains what does not fit', async ({ page }) => {
@@ -222,6 +255,102 @@ test('a dead connection is noticed within eight seconds, without a move', async 
   await expect(page.getByText('Kein Netz, ich versuche es weiter …')).toBeVisible();
 });
 
+test('a reaction on a dead connection is lost instead of arriving late', async ({ page }) => {
+  const line = await unsteadyLine(page);
+  await sitDown(page, 'reacting');
+  line.isDead = true;
+  await button(page, 'Reagieren').click();
+  await button(page, '😂').click();
+  await page.clock.runFor(8000);
+  await expect(page.getByText('Kein Netz, ich versuche es weiter …')).toBeVisible();
+  await expect(button(page, 'Reagieren')).toBeDisabled();
+
+  line.isDead = false;
+  await page.clock.runFor(4000);
+  await expect(page.getByText(/Netz/)).toBeHidden();
+  await expect(button(page, 'Reagieren')).toHaveText('');
+  await react(page, '👍');
+  await page.clock.runFor(3000);
+  await expect(button(page, 'Reagieren')).toHaveText('');
+});
+
+for (const [width, height] of [
+  [375, 667],
+  [667, 375],
+  [1024, 768],
+] as const) {
+  test(`reactions hide neither numbers nor names among six players (${width}×${height})`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    // The number of cards grows for a moment when it appears.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    let receive: (message: ServerMessage) => void = () => {};
+    await page.routeWebSocket(/live$/, (browser) => {
+      browser.connectToServer();
+      receive = (message) => browser.send(JSON.stringify(message));
+    });
+    await sitDown(page, 'crowded');
+    for (const seat of [1, 2, 3, 4, 5]) receive({ type: 'reaction', seat, reaction: '👍' });
+
+    const others = page.getByRole('listitem').filter({ has: page.getByRole('status') });
+    await expect(others.getByRole('status')).toHaveText(['👍', '👍', '👍', '👍', '👍']);
+    const overlaps = await others.evaluateAll((seats) =>
+      seats.map((seat) => {
+        const box = (selector: string) => {
+          const element = seat.querySelector(selector);
+          if (!element) throw new Error(`No ${selector}`);
+          return element.getBoundingClientRect();
+        };
+        const reaction = box('[role=status]');
+        const number = box('[aria-label$=" Karten"]');
+        return { top: reaction.top < 0, number: reaction.bottom > number.top + 1 };
+      }),
+    );
+    // The name and the table begin below the number.
+    expect(overlaps).toEqual(Array(5).fill({ top: false, number: false }));
+  });
+}
+
+test('the open choice of reactions is never in the way of the cards', async ({ page }) => {
+  await sitDown(page, 'choosing');
+  await button(page, 'Reagieren').click();
+  const choice = page.getByRole('group', { name: 'Reaktionen' });
+  await expect(choice.getByRole('button')).toHaveCount(8);
+  await page.keyboard.press('Escape');
+  await expect(choice).toBeHidden();
+  await button(page, 'Reagieren').click();
+  await expect(choice).toBeVisible();
+  await select(page, 'Pik 9');
+  await expect(choice).toBeHidden();
+  await button(page, 'Angreifen').click();
+  await expect(page.getByLabel(/^Pik 9 von Nicolas/)).toBeVisible();
+});
+
+for (const [name, width, height] of [
+  ['narrow', 320, 568],
+  ['sideways', 667, 375],
+] as const) {
+  test(`the choice of reactions stays on the screen and off the attack (${width}×${height})`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await sitDown(page, name);
+    const attack = await page.getByRole('button', { name: /^Kreuz 8 von Ben/ }).boundingBox();
+    await button(page, 'Reagieren').click();
+    const choice = await page.getByRole('group', { name: 'Reaktionen' }).boundingBox();
+    if (!attack || !choice) throw new Error('The attack or the choice is missing.');
+    const top = await page.locator('header').boundingBox();
+    const stock = await page.getByRole('img', { name: /^Noch 12 Karten/ }).boundingBox();
+    if (!top || !stock) throw new Error('The stock is missing.');
+    expect(stock.y).toBeGreaterThanOrEqual(top.y + top.height);
+    expect(choice.x).toBeGreaterThanOrEqual(0);
+    expect(choice.x + choice.width).toBeLessThanOrEqual(width);
+    expect(choice.y).toBeGreaterThanOrEqual(attack.y + attack.height);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  });
+}
+
 test('leaving over a dead connection still gives the seat back', async ({ page }) => {
   const line = await unsteadyLine(page);
   const code = await sitDown(page, 'leaving');
@@ -295,6 +424,16 @@ test('the last one with cards is the fool, and wears the cap in the next round',
   const result = page.getByRole('dialog', { name: 'Ergebnis der Runde' });
   await expect(result).toContainText('Erna ist der Durak!');
   await expect(result.getByLabel('1 mal Durak')).toBeVisible();
+  await expect(result.getByRole('button', { name: 'Noch eine Runde' })).toBeFocused();
+  // Escape closes only the choice, however often. Browsers let a page keep a dialog open just once.
+  const choice = result.getByRole('group', { name: 'Reaktionen' });
+  for (let time = 0; time < 4; time++) {
+    await result.getByRole('button', { name: 'Reagieren' }).click();
+    await expect(choice).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(choice).toBeHidden();
+    await expect(result).toBeVisible();
+  }
   await result.getByRole('button', { name: 'Noch eine Runde' }).click();
   await expect(result).toBeHidden();
   await expect(page.getByLabel('Durak der letzten Runde')).toBeVisible();
