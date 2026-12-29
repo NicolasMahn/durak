@@ -58,6 +58,11 @@
   gap: 8px;
 }
 
+.reaction {
+  font-size: 22px;
+  line-height: 1;
+}
+
 .again {
   position: relative;
   display: grid;

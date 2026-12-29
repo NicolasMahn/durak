@@ -267,7 +267,7 @@ for (const [width, height] of [
     page,
   }) => {
     await page.setViewportSize({ width, height });
-    // Without the animation the bubbles have their final size at once.
+    // The number of cards grows for a moment when it appears.
     await page.emulateMedia({ reducedMotion: 'reduce' });
     let receive: (message: ServerMessage) => void = () => {};
     await page.routeWebSocket(/live$/, (browser) => {
@@ -286,9 +286,9 @@ for (const [width, height] of [
           if (!element) throw new Error(`No ${selector}`);
           return element.getBoundingClientRect();
         };
-        const bubble = box('[role=status] > *');
+        const reaction = box('[role=status]');
         const number = box('[aria-label$=" Karten"]');
-        return { top: bubble.top < 0, number: bubble.bottom > number.top + 1 };
+        return { top: reaction.top < 0, number: reaction.bottom > number.top + 1 };
       }),
     );
     // The name and the table begin below the number.
@@ -299,9 +299,14 @@ for (const [width, height] of [
 test('the open choice of reactions is never in the way of the cards', async ({ page }) => {
   await sitDown(page, 'reacting');
   await button(page, 'Reagieren').click();
-  await expect(page.getByRole('group', { name: 'Reaktionen' })).toBeVisible();
+  const choice = page.getByRole('group', { name: 'Reaktionen' });
+  await expect(choice.getByRole('button')).toHaveCount(8);
+  await page.keyboard.press('Escape');
+  await expect(choice).toBeHidden();
+  await button(page, 'Reagieren').click();
+  await expect(choice).toBeVisible();
   await select(page, 'Pik 9');
-  await expect(page.getByRole('group', { name: 'Reaktionen' })).toBeHidden();
+  await expect(choice).toBeHidden();
   await button(page, 'Angreifen').click();
   await expect(page.getByLabel(/^Pik 9 von Nicolas/)).toBeVisible();
 });

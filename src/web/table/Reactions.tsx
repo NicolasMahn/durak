@@ -1,4 +1,4 @@
-import { SmilePlus } from 'lucide-react';
+import { Smile } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { Seat } from '../../game/options';
 import { REACTIONS, type Reaction } from '../../shared/protocol';
@@ -16,7 +16,7 @@ interface PickerProps {
 export function ReactionPicker({ reactions, me, onReact }: PickerProps) {
   const [isOpen, setOpen] = useState(false);
   const picker = useRef<HTMLDivElement>(null);
-  const isSent = reactions.some(({ seat }) => seat === me);
+  const sent = reactionOf(reactions, me);
 
   // Any other tap closes the choice and still does what it was meant for, so it never costs time.
   useEffect(() => {
@@ -40,12 +40,12 @@ export function ReactionPicker({ reactions, me, onReact }: PickerProps) {
       <button
         type="button"
         className={styles.toggle}
-        disabled={!onReact || isSent}
+        disabled={!onReact || sent !== undefined}
         aria-label="Reagieren"
         aria-expanded={isOpen}
         onClick={() => setOpen(!isOpen)}
       >
-        {isSent ? <ReactionBubble reactions={reactions} seat={me} /> : <SmilePlus size={24} />}
+        {sent ?? <Smile size={20} />}
       </button>
       {isOpen && onReact && (
         <div className={styles.choices} role="group" aria-label="Reaktionen">
@@ -67,19 +67,7 @@ export function ReactionPicker({ reactions, me, onReact }: PickerProps) {
   );
 }
 
-interface BubbleProps {
-  reactions: readonly ShownReaction[];
-  seat: Seat;
-}
-
 /** What somebody just sent, if anything. */
-export function ReactionBubble({ reactions, seat }: BubbleProps) {
-  const shown = reactions.find((reaction) => reaction.seat === seat);
-  return (
-    shown && (
-      <span key={shown.id} className={styles.bubble}>
-        {shown.reaction}
-      </span>
-    )
-  );
+export function reactionOf(reactions: readonly ShownReaction[], seat: Seat): Reaction | undefined {
+  return reactions.find((shown) => shown.seat === seat)?.reaction;
 }

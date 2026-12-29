@@ -8,7 +8,7 @@ import type { ShownReaction } from '../connection';
 import { CardBack } from './CardFace';
 import { FoolsCap } from './FoolsCap';
 import { roleOf, roleTone } from './presentation';
-import { ReactionBubble } from './Reactions';
+import { reactionOf } from './Reactions';
 import styles from './Seats.module.css';
 
 interface Props {
@@ -84,7 +84,7 @@ export function Seats({ view, seats, reactions, suspect, onSeat }: Props) {
               </span>
             </button>
             <span className={styles.reaction} role="status">
-              <ReactionBubble reactions={reactions} seat={seat} />
+              {reactionOf(reactions, seat)}
             </span>
           </li>
         );

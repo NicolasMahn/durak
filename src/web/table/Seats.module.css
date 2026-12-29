@@ -15,11 +15,11 @@
 
 /* Fills the backs down to the number, so the number, the name and the table stay visible. */
 .reaction {
-  --bubble: calc(var(--card) * 0.85 + 7px);
-
   position: absolute;
   top: -7px;
   left: 50%;
+  font-size: calc(var(--card) * 0.7 + 6px);
+  line-height: 1.2;
   translate: -50%;
   pointer-events: none;
 }

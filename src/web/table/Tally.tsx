@@ -2,7 +2,7 @@ import type { PlayerView } from '../../game/types';
 import type { SeatView } from '../../shared/protocol';
 import type { ShownReaction } from '../connection';
 import { FoolsCap } from './FoolsCap';
-import { ReactionBubble } from './Reactions';
+import { reactionOf } from './Reactions';
 import styles from './sheets.module.css';
 
 interface Props {
@@ -21,7 +21,10 @@ export function Tally({ view, seats, reactions }: Props) {
           <li key={seat} data-me={seat === view.seat}>
             <span className={styles.who}>
               {occupant?.name}
-              <ReactionBubble reactions={reactions} seat={seat} />
+              {/* Your own shows on the button that sent it. */}
+              {seat !== view.seat && (
+                <span className={styles.reaction}>{reactionOf(reactions, seat)}</span>
+              )}
             </span>
             <span className={styles.caps} role="img" aria-label={`${losses} mal Durak`}>
               {Array.from({ length: Math.min(losses, 5) }, (_, index) => (

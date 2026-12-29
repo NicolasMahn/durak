@@ -10,6 +10,8 @@
   width: 44px;
   height: 44px;
   color: var(--text-soft);
+  font-size: 26px;
+  line-height: 1;
 }
 
 .choices {
@@ -29,40 +31,4 @@
   min-height: 44px;
   font-size: 26px;
   line-height: 1;
-}
-
-.choices button:active {
-  transform: scale(1.25);
-}
-
-.bubble {
-  --size: var(--bubble, 36px);
-
-  display: grid;
-  place-items: center;
-  width: var(--size);
-  height: var(--size);
-  border-radius: 50%;
-  background: var(--paper);
-  box-shadow: var(--shadow-card);
-  font-size: calc(var(--size) * 0.66);
-  line-height: 1;
-  animation: arrive 0.25s ease-out;
-}
-
-@keyframes arrive {
-  0% {
-    opacity: 0;
-    transform: scale(0.4);
-  }
-
-  60% {
-    transform: scale(1.2);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .bubble {
-    animation: none;
-  }
 }
