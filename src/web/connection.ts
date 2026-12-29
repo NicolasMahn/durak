@@ -166,6 +166,8 @@ export class RoomConnection {
     const socket = new WebSocket(this.#url);
     const send = (request: ClientRequest) => socket.send(JSON.stringify(request));
     this.#socket = socket;
+    // What was sent before the gap is over.
+    this.#update({ reactions: [] });
     this.#expectAnswer();
     socket.onopen = () => {
       send({ id: crypto.randomUUID(), message: { type: 'hello', token: this.#token } });

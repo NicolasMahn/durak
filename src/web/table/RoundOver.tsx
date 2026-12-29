@@ -54,12 +54,12 @@ export function RoundOver({ room, game, reactions, send, onReact, onLeave }: Pro
           </div>
         )}
         <div className={styles.again}>
-          <ReactionPicker reactions={reactions} me={game.seat} onReact={onReact} />
           <Button tone="primary" disabled={isReady} onClick={() => send({ type: 'ready' })}>
             {isReady && missing.length > 0
               ? `Warten auf ${listNames(missing)} …`
               : 'Noch eine Runde'}
           </Button>
+          <ReactionPicker reactions={reactions} me={game.seat} onReact={onReact} />
         </div>
         <Button onClick={onLeave}>Tisch verlassen</Button>
       </div>

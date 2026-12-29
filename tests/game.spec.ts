@@ -263,7 +263,7 @@ for (const [width, height] of [
   [667, 375],
   [1024, 768],
 ] as const) {
-  test(`reactions hide no number, name or trump among six players (${width}×${height})`, async ({
+  test(`reactions hide neither numbers nor names among six players (${width}×${height})`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height });
@@ -297,7 +297,7 @@ for (const [width, height] of [
 }
 
 test('the open choice of reactions is never in the way of the cards', async ({ page }) => {
-  await sitDown(page, 'reacting');
+  await sitDown(page, 'choosing');
   await button(page, 'Reagieren').click();
   const choice = page.getByRole('group', { name: 'Reaktionen' });
   await expect(choice.getByRole('button')).toHaveCount(8);
@@ -310,6 +310,30 @@ test('the open choice of reactions is never in the way of the cards', async ({ p
   await button(page, 'Angreifen').click();
   await expect(page.getByLabel(/^Pik 9 von Nicolas/)).toBeVisible();
 });
+
+for (const [name, width, height] of [
+  ['narrow', 320, 568],
+  ['sideways', 667, 375],
+] as const) {
+  test(`all reactions fit beside three actions and leave the attack free (${width}×${height})`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await sitDown(page, name);
+    const attack = await page.getByRole('button', { name: /^Kreuz 8 von Ben/ }).boundingBox();
+    await button(page, 'Reagieren').click();
+    const choice = await page.getByRole('group', { name: 'Reaktionen' }).boundingBox();
+    if (!attack || !choice) throw new Error('The attack or the choice is missing.');
+    const top = await page.locator('header').boundingBox();
+    const stock = await page.getByRole('img', { name: /^Noch 12 Karten/ }).boundingBox();
+    if (!top || !stock) throw new Error('The stock is missing.');
+    expect(stock.y).toBeGreaterThanOrEqual(top.y + top.height);
+    expect(choice.x).toBeGreaterThanOrEqual(0);
+    expect(choice.x + choice.width).toBeLessThanOrEqual(width);
+    expect(choice.y).toBeGreaterThanOrEqual(attack.y + attack.height);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  });
+}
 
 test('leaving over a dead connection still gives the seat back', async ({ page }) => {
   const line = await unsteadyLine(page);
@@ -384,6 +408,7 @@ test('the last one with cards is the fool, and wears the cap in the next round',
   const result = page.getByRole('dialog', { name: 'Ergebnis der Runde' });
   await expect(result).toContainText('Erna ist der Durak!');
   await expect(result.getByLabel('1 mal Durak')).toBeVisible();
+  await expect(result.getByRole('button', { name: 'Noch eine Runde' })).toBeFocused();
   // Escape closes only the choice, however often. Browsers let a page keep a dialog open just once.
   const choice = result.getByRole('group', { name: 'Reaktionen' });
   for (let time = 0; time < 4; time++) {
