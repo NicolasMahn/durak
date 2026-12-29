@@ -384,6 +384,15 @@ test('the last one with cards is the fool, and wears the cap in the next round',
   const result = page.getByRole('dialog', { name: 'Ergebnis der Runde' });
   await expect(result).toContainText('Erna ist der Durak!');
   await expect(result.getByLabel('1 mal Durak')).toBeVisible();
+  // Escape closes only the choice, however often. Browsers let a page keep a dialog open just once.
+  const choice = result.getByRole('group', { name: 'Reaktionen' });
+  for (let time = 0; time < 4; time++) {
+    await result.getByRole('button', { name: 'Reagieren' }).click();
+    await expect(choice).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(choice).toBeHidden();
+    await expect(result).toBeVisible();
+  }
   await result.getByRole('button', { name: 'Noch eine Runde' }).click();
   await expect(result).toBeHidden();
   await expect(page.getByLabel('Durak der letzten Runde')).toBeVisible();

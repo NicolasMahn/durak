@@ -24,8 +24,11 @@ export function ReactionPicker({ reactions, me, onReact }: PickerProps) {
     const onPointerDown = ({ target }: PointerEvent) => {
       if (target instanceof Node && !picker.current?.contains(target)) setOpen(false);
     };
-    const onKeyDown = ({ key }: KeyboardEvent) => {
-      if (key === 'Escape') setOpen(false);
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      // Otherwise the dialog around the choice would close as well.
+      event.preventDefault();
+      setOpen(false);
     };
     document.addEventListener('pointerdown', onPointerDown, true);
     document.addEventListener('keydown', onKeyDown);
