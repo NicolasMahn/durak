@@ -315,7 +315,7 @@ for (const [name, width, height] of [
   ['narrow', 320, 568],
   ['sideways', 667, 375],
 ] as const) {
-  test(`all reactions fit beside three actions and leave the attack free (${width}×${height})`, async ({
+  test(`the choice of reactions stays on the screen and off the attack (${width}×${height})`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height });
