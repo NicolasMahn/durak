@@ -1,6 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 
 const PORT = 4349;
+// The browser reuses code it has compiled before, and then no longer tells which parts of it ran.
+const whileMeasuring = process.env.COVERAGE ? ['--js-flags=--no-compilation-cache'] : [];
 
 export default defineConfig({
   testDir: 'tests',
@@ -13,7 +15,7 @@ export default defineConfig({
   forbidOnly: Boolean(process.env.CI),
   use: { baseURL: `http://127.0.0.1:${PORT}`, trace: 'retain-on-failure' },
   projects: [
-    { name: 'chromium', use: { ...devices['Pixel 7'] } },
+    { name: 'chromium', use: { ...devices['Pixel 7'], launchOptions: { args: whileMeasuring } } },
     // WebKit needs system libraries that Playwright only installs on Ubuntu, so CI covers iPhones.
     // It draws without a graphics card, which keeps both cores busy with a single test.
     ...(process.env.CI ? [{ name: 'webkit', workers: 1, use: { ...devices['iPhone 14'] } }] : []),
