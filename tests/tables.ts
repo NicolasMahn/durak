@@ -1,7 +1,8 @@
 import type { TableOptions } from '../src/game/options';
 import { play } from '../src/game/engine';
 import { id, ids, table } from '../src/game/tests/testing';
-import type { Action, Game } from '../src/game/types';
+import { createCards } from '../src/game/cards';
+import type { Action, Cheat, Game } from '../src/game/types';
 import { newRoomState } from '../src/server/room';
 import { RoomStore } from '../src/server/store';
 
@@ -12,6 +13,7 @@ export const BROWSERS = { chromium: 'C', webkit: 'W' } as const;
 
 export const TABLES = {
   attack: 'BBBB',
+  rules: 'BCDL',
   defence: 'DDDD',
   passing: 'FFFF',
   wrongCard: 'GGGG',
@@ -19,7 +21,10 @@ export const TABLES = {
   tricks: 'JJJJ',
   peeking: 'BCDF',
   peekingStill: 'BCDG',
+  hiding: 'BCDH',
+  slipping: 'BCDJ',
   lastCard: 'KKKK',
+  confessions: 'BCDK',
   clock: 'LLLL',
   dragging: 'MMMM',
   draggedPass: 'NNNN',
@@ -60,9 +65,29 @@ const passing = () =>
 // Only two players, so no bot can accuse before the test does.
 const peeking = () => table({ hands: ['8c 10s Kd', '7d Qd'], stock: 12, options: sly });
 
+/** One of every way to cheat, so long ago that nobody can point at it any more. */
+const unnoticed = (): Cheat[] => {
+  const cards = (codes: string) =>
+    ids(codes).flatMap((wanted) => createCards(36).filter((card) => card.id === wanted));
+  const tricks: Pick<Cheat, 'type' | 'seat' | 'target' | 'cards'>[] = [
+    { type: 'wrongCard', seat: 1, target: null, cards: cards('9d') },
+    { type: 'hide', seat: 0, target: null, cards: cards('10s') },
+    { type: 'slip', seat: 1, target: 0, cards: cards('Kc') },
+    { type: 'swapTrump', seat: 0, target: null, cards: cards('6h Ah') },
+    { type: 'peek', seat: 0, target: 1, cards: [] },
+  ];
+  return tricks.map((trick, index) => ({ ...trick, id: index + 1, bout: -1, caughtBy: null }));
+};
+
 /** Seat 0 is the person in the browser, the others are bots. */
 const GAMES: Record<keyof typeof TABLES, () => Game> = {
   attack: () => table({ hands: ['7c 7d 9s Qh', '8s 8h Jc Kd', '6s 6d 10s'], stock: 12 }),
+  rules: () =>
+    table({
+      hands: ['7c 9s Qh', '8s 8h Jc Kd', '6s 6d 10s'],
+      stock: 12,
+      options: { passing: false, throwers: 'neighbours', cheating: 'cards', clock: 30 },
+    }),
   deadLine: opening,
   quietLine: opening,
   leaving: opening,
@@ -99,7 +124,15 @@ const GAMES: Record<keyof typeof TABLES, () => Game> = {
   tricks: () => table({ hands: ['8c 10s 6h', '7d Qd', 'Js 9s'], stock: 12, options: sly }),
   peeking,
   peekingStill: peeking,
+  hiding: peeking,
+  slipping: peeking,
   lastCard: () => table({ hands: ['8c', '7d Qd'] }),
+  confessions: () => {
+    // From here on it is fair, or the bot could add a trick of its own.
+    const game = table({ hands: ['8c', '7d Qd'] });
+    game.round.cheats = unnoticed();
+    return game;
+  },
   clock: () =>
     play(
       table({ hands: ['9c 9d 6s', '8c 8d Js'], attacker: 1, stock: 12, options: { clock: 15 } }),

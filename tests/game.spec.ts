@@ -97,6 +97,50 @@ test('friends meet at a table by link, see its rules, and keep their seats after
   await expect(page.getByText('Mara ist nicht verbunden.')).toBeHidden();
 });
 
+for (const canShare of [true, false]) {
+  test(`the lobby lets you change seats and invite friends (share dialog: ${canShare})`, async ({
+    page,
+  }) => {
+    // Neither the dialog nor the clipboard of the device can be read in every browser.
+    await page.addInitScript((canShare) => {
+      const keep = (text: string) => {
+        document.documentElement.dataset.invitation = text;
+        return Promise.resolve();
+      };
+      Object.defineProperty(navigator, 'share', {
+        value: canShare ? ({ url = '' }: ShareData) => keep(url) : undefined,
+      });
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText: keep } });
+    }, canShare);
+    await page.goto('/');
+    await page.getByLabel('Dein Name').fill('Nicolas');
+    await page.getByRole('button', { name: 'Tisch eröffnen' }).click();
+
+    const seats = page.getByRole('listitem');
+    await expect(seats.first()).toHaveText('Nicolas (du)');
+    await seats.nth(1).getByRole('button', { name: 'Hier sitzen' }).click();
+    await expect(seats.nth(1)).toHaveText('Nicolas (du)');
+    await expect(seats.first()).toHaveText('Hier sitzen');
+
+    await page.getByRole('button', { name: 'Link verschicken' }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-invitation', page.url());
+    await expect(page.getByRole('button', { name: 'Link kopiert' })).toBeVisible({
+      visible: !canShare,
+    });
+  });
+}
+
+test('the rules at the table are the ones that were chosen', async ({ page }) => {
+  await sitDown(page, 'rules');
+  await page.getByRole('button', { name: 'Spielstand und Regeln' }).click();
+  await page.getByRole('button', { name: 'Regeln', exact: true }).click();
+  const rules = page.getByRole('dialog', { name: 'Regeln', exact: true });
+  await expect(rules).toContainText('er und der Nachbar auf der anderen Seite');
+  await expect(rules).toContainText('Wer länger als 30 Sekunden überlegt');
+  await expect(rules.getByRole('heading', { name: 'Schummeln' })).toBeVisible();
+  await expect(rules.getByRole('heading', { name: 'Schieben' })).toBeHidden();
+});
+
 test('friends see who a reaction is from, whoever is due', async ({ page, openFriend }) => {
   await page.goto('/');
   await page.getByLabel('Dein Name').fill('Nicolas');
@@ -460,6 +504,48 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     await expect(friend.getByRole('alert')).toHaveText('Du hast Nicolas beim Schummeln erwischt!');
   });
 }
+
+for (const { table, name, seen } of [
+  {
+    table: 'hiding',
+    name: 'Unauffällig verschwinden lassen',
+    seen: 'lässt eine Karte verschwinden',
+  },
+  { table: 'slipping', name: 'Mara', seen: 'schiebt dir eine Karte unter' },
+] as const) {
+  test(`the others see that somebody ${table === 'hiding' ? 'hides' : 'slips'} a card`, async ({
+    page,
+    openFriend,
+  }) => {
+    const code = await sitDown(page, table);
+    const friend = await openFriend();
+    await friend.goto(`/${code}`);
+    await friend.getByLabel('Dein Name').fill('Mara');
+    await friend.getByRole('button', { name: 'Mitspielen' }).click();
+    await expect(dock(friend)).toBeVisible();
+
+    await select(page, 'Pik 10');
+    await button(page, 'Schummeln').click();
+    const tricks = page.getByRole('dialog', { name: 'Schummeln' });
+    await tricks.getByRole('button', { name }).first().click();
+    await expect(friend.getByRole('img', { name: `Nicolas ${seen}` })).toBeVisible();
+  });
+}
+
+test('what nobody noticed comes out when the round is over', async ({ page }) => {
+  await sitDown(page, 'confessions');
+  await select(page, 'Kreuz 8');
+  await button(page, 'Angreifen').click();
+  const result = page.getByRole('dialog', { name: 'Ergebnis der Runde' });
+  const confessions = result.getByText('Das hat keiner gemerkt:').locator('..');
+  await expect(confessions.getByRole('listitem')).toHaveText([
+    /^Erna hat .*9.* falsch gelegt\.$/,
+    /^Du hast .*10.* verschwinden lassen\.$/,
+    /^Erna hat dir .*K.* untergeschoben\.$/,
+    /^Du hast .*6.* gegen .*A.* getauscht\.$/,
+    'Du hast Erna in die Karten geschaut.',
+  ]);
+});
 
 test('the last one with cards is the fool, and wears the cap in the next round', async ({
   page,
