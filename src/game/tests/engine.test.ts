@@ -127,7 +127,7 @@ test('a beaten attack goes to the discard pile, and the defender attacks next', 
   assert.ok(isSettled(game));
   const { round } = clearTable(game);
   assert.equal(round.bout?.attacker, 1);
-  assert.equal(round.bout?.defender, 2);
+  assert.equal(round.bout.defender, 2);
   assert.ok(round.discard.some((card) => card.id === id('8c')));
   // The attacker draws first and the defender last, and here the stock does not reach that far.
   assert.deepEqual(
@@ -144,7 +144,7 @@ test('whoever takes the cards is skipped, and gets a few more on top', () => {
   const { round } = clearTable(game);
   assert.equal(handOf({ ...game, round }, 1), '7c 8c 8d Kd');
   assert.equal(round.bout?.attacker, 2);
-  assert.equal(round.bout?.defender, 0);
+  assert.equal(round.bout.defender, 0);
 });
 
 test('an attack can be passed on until the first card is beaten', () => {
@@ -152,7 +152,7 @@ test('an attack can be passed on until the first card is beaten', () => {
   const game = after(table(setup), [0, attack('8c')]);
   const passed = after(game, [1, pass('8d')]);
   assert.equal(passed.round.bout?.attacker, 1);
-  assert.equal(passed.round.bout?.defender, 2);
+  assert.equal(passed.round.bout.defender, 2);
   assert.deepEqual(due(passed), [2]);
 
   refuses('rankNotOnTable', game, 1, pass('9c'));
@@ -228,7 +228,7 @@ test('a caught passer has to defend after all', () => {
     [0, { type: 'accuse', seat: 1, card: id('Kd') }],
   );
   assert.equal(game.round.bout?.defender, 1);
-  assert.equal(game.round.bout?.attacker, 0);
+  assert.equal(game.round.bout.attacker, 0);
 });
 
 test('whoever accuses an honest player draws a card and may not cheat any more', () => {
@@ -385,7 +385,7 @@ test('what stayed secret comes out when the round is over', () => {
   assert.deepEqual(viewFor(game, 1).confessions, []);
   const [cheat] = viewFor(clearTable(game), 1).confessions;
   assert.equal(cheat?.type, 'hide');
-  assert.equal(cheat?.caughtBy, null);
+  assert.equal(cheat.caughtBy, null);
 });
 
 test('a move never changes the game it started from', () => {

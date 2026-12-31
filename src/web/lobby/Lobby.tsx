@@ -18,6 +18,8 @@ export function Lobby({ room, send, onLeave }: Props) {
 
   const invite = async () => {
     const url = window.location.href;
+    // Not every browser can share, whatever the types say.
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
     if (navigator.share) {
       // Closing the share dialog is not an error worth showing.
       await navigator.share({ title: 'Durak', url }).catch(() => undefined);

@@ -1,0 +1,69 @@
+// Runs one kind of test and writes down which lines of src it reached:
+//   node scripts/coverage.mjs unit       ->  coverage/unit/lcov.info
+//   node scripts/coverage.mjs browsers   ->  coverage/browsers/lcov.info
+import { spawnSync } from 'node:child_process';
+import { globSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { build } from 'esbuild';
+import { CoverageReport } from 'monocart-coverage-reports';
+
+const kind = process.argv[2];
+if (kind !== 'unit' && kind !== 'browsers') {
+  throw new Error('Say which tests to measure: unit or browsers.');
+}
+
+const directory = resolve('coverage', kind);
+const processes = join(directory, 'processes');
+const pages = join(directory, 'pages');
+rmSync(directory, { recursive: true, force: true });
+
+function run(command, ...args) {
+  const { status } = spawnSync(command, args, {
+    stdio: 'inherit',
+    env: { ...process.env, COVERAGE: directory, NODE_V8_COVERAGE: processes },
+  });
+  if (status !== 0) process.exit(status ?? 1);
+}
+
+if (kind === 'unit') {
+  // tsx squeezes a file into one line, and then the report misses lines that were reached. This
+  // build keeps the lines apart.
+  const built = join(directory, 'tests');
+  await build({
+    entryPoints: globSync('src/**/*.test.ts'),
+    outdir: built,
+    bundle: true,
+    packages: 'external',
+    platform: 'node',
+    format: 'esm',
+    sourcemap: true,
+  });
+  run('node', '--test', '--test-timeout=60000', `${built}/**/*.test.js`);
+} else {
+  run('npm', 'run', 'test:e2e', '--', '--project=chromium');
+}
+
+const report = new CoverageReport({
+  outputDir: directory,
+  clean: false,
+  logging: 'error',
+  reports: ['lcovonly'],
+  entryFilter: ({ url }) => /\/coverage\/unit\/tests\/|\/dist\/server\.mjs|\/assets\//.test(url),
+  sourceFilter: (path) =>
+    /(^|\/)src\/.*\.tsx?$/.test(path) && !/\/tests\/|node_modules\//.test(path),
+});
+await report.addFromDir(processes);
+if (kind === 'browsers') {
+  const sourceMapOf = ({ url }) =>
+    JSON.parse(readFileSync(join('dist/web', `${new URL(url).pathname}.map`), 'utf8'));
+  for (const file of readdirSync(pages)) {
+    const scripts = JSON.parse(readFileSync(join(pages, file), 'utf8'));
+    await report.add(scripts.map((script) => ({ ...script, sourceMap: sourceMapOf(script) })));
+  }
+}
+await report.generate();
+
+// Only whole lines count. Branches would mostly report fallbacks like `?? []`, which the compiler
+// asks for and which never happen.
+const lcov = join(directory, 'lcov.info');
+writeFileSync(lcov, readFileSync(lcov, 'utf8').replace(/^BR(DA|F|H):.*\n/gm, ''));

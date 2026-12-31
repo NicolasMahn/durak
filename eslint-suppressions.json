@@ -1,0 +1,17 @@
+{
+  "src/game/rules.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/web/table/Piles.tsx": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/web/table/Table.tsx": {
+    "complexity": {
+      "count": 1
+    }
+  }
+}

@@ -52,6 +52,8 @@ afterEach(async () => {
   rmSync(directory, { recursive: true });
 });
 
+// The caller names the shape it expects.
+// eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters
 async function post<T>(path: string, body: unknown): Promise<{ status: number; body: T }> {
   const response = await fetch(address + path, {
     method: 'POST',

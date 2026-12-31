@@ -1,6 +1,7 @@
-import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import type { ServerMessage } from '../src/shared/protocol';
 import { BROWSERS, TABLES } from './tables';
+import { test } from './test';
 
 const dock = (page: Page) => page.getByRole('region', { name: 'Deine Karten' });
 /** The cards that are not selected. */
@@ -39,13 +40,6 @@ async function drag(page: Page, card: string, to: Locator) {
   await page.mouse.up();
 }
 
-/** A second person, on the same kind of device. */
-async function openFriend(browser: Browser) {
-  const { viewport, userAgent, hasTouch, isMobile } = test.info().project.use;
-  const context = await browser.newContext({ viewport, userAgent, hasTouch, isMobile });
-  return context.newPage();
-}
-
 async function react(page: Page, reaction: string) {
   await button(page, 'Reagieren').click();
   await button(page, reaction).click();
@@ -54,7 +48,7 @@ async function react(page: Page, reaction: string) {
 
 test('friends meet at a table by link, see its rules, and keep their seats after a reload', async ({
   page,
-  browser,
+  openFriend,
 }) => {
   await page.goto('/');
   await page.getByLabel('Dein Name').fill('Nicolas');
@@ -70,7 +64,7 @@ test('friends meet at a table by link, see its rules, and keep their seats after
   await page.getByRole('button', { name: 'Tisch eröffnen' }).click();
   await expect(page.getByText('Nicolas (du)')).toBeVisible();
 
-  const friend = await openFriend(browser);
+  const friend = await openFriend();
   await friend.goto(page.url());
   await expect(friend.getByText('Nicolas wartet auf dich.')).toBeVisible();
   await expect(
@@ -103,12 +97,12 @@ test('friends meet at a table by link, see its rules, and keep their seats after
   await expect(page.getByText('Mara ist nicht verbunden.')).toBeHidden();
 });
 
-test('friends see who a reaction is from, whoever is due', async ({ page, browser }) => {
+test('friends see who a reaction is from, whoever is due', async ({ page, openFriend }) => {
   await page.goto('/');
   await page.getByLabel('Dein Name').fill('Nicolas');
   await page.getByRole('button', { name: 'Tisch eröffnen' }).click();
   await expect(page.getByText('Nicolas (du)')).toBeVisible();
-  const friend = await openFriend(browser);
+  const friend = await openFriend();
   await friend.goto(page.url());
   await friend.getByLabel('Dein Name').fill('Mara');
   await friend.getByRole('button', { name: 'Mitspielen' }).click();
@@ -445,10 +439,10 @@ test('a card disappears under the table, once per attack', async ({ page }) => {
 for (const reducedMotion of ['no-preference', 'reduce'] as const) {
   test(`the others see who looks at whose cards, once (motion: ${reducedMotion})`, async ({
     page,
-    browser,
+    openFriend,
   }) => {
     const code = await sitDown(page, reducedMotion === 'reduce' ? 'peekingStill' : 'peeking');
-    const friend = await openFriend(browser);
+    const friend = await openFriend();
     await friend.emulateMedia({ reducedMotion });
     await friend.goto(`/${code}`);
     await friend.getByLabel('Dein Name').fill('Mara');
