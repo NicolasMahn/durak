@@ -11,6 +11,7 @@ async function measure(page: Page): Promise<void> {
   const start = () => page.coverage.startJSCoverage();
   const save = async () => {
     const result = await page.coverage.stopJSCoverage();
+    if (result.length === 0) return;
     mkdirSync(join(directory, 'pages'), { recursive: true });
     writeFileSync(join(directory, 'pages', `${randomUUID()}.json`), JSON.stringify(result));
   };
