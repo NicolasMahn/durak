@@ -107,6 +107,7 @@ export function dueSeats(view: PublicView): Seat[] {
 }
 
 /** The same rules decide on the server, in the bots, and in the browser before a card is played. */
+// eslint-disable-next-line complexity
 export function faultOf(view: PlayerView, action: Action): Fault | null {
   const { bout, seat } = view;
   if (!bout) return 'roundIsOver';

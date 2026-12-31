@@ -51,7 +51,10 @@ export function Join({ code, onSeated, onHome }: Props) {
   const join = async () => {
     setBusy(true);
     const seat = await joinTable(code, name.trim(), token);
-    if (typeof seat !== 'string') return onSeated(token, name.trim());
+    if (typeof seat !== 'string') {
+      onSeated(token, name.trim());
+      return;
+    }
     setBusy(false);
     setFailed(seat === 'unreachable');
     if (seat === 'refused') setInvitation('loading');

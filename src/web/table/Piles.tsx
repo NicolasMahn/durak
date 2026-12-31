@@ -68,6 +68,7 @@ export function Piles({ view, seats }: Props) {
   );
 }
 
+// eslint-disable-next-line complexity
 function EventText({
   event,
   me,

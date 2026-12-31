@@ -220,6 +220,8 @@ export class RoomConnection {
   #settle({ id, refusal }: ServerMessage & { type: 'answer' }): void {
     const wasLeaving = this.#isLeaving;
     this.#unanswered = this.#unanswered.filter((request) => request.id !== id);
+    // The line above can change what `#isLeaving` answers.
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
     if (wasLeaving && !this.#isLeaving) return this.#loseSeat();
     this.#update(refusal ? { refusal } : {});
   }

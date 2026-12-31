@@ -57,6 +57,7 @@ interface Suspect {
 
 const NOTHING: ReadonlySet<number> = new Set();
 
+// eslint-disable-next-line complexity
 export function Table({
   room,
   game,
@@ -83,7 +84,8 @@ export function Table({
 
   useEffect(() => {
     document.title = isDue ? 'Du bist dran! · Durak' : 'Durak';
-    // Browsers refuse to vibrate, loudly, before the first tap.
+    // Browsers refuse to vibrate, loudly, before the first tap. Safari cannot vibrate at all.
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
     if (isDue && navigator.userActivation?.hasBeenActive) navigator.vibrate?.(60);
   }, [isDue]);
 
@@ -107,7 +109,7 @@ export function Table({
     });
   };
 
-  const isAttacked = isDefender && !bout?.isTaking && openCards(plays).length > 0;
+  const isAttacked = isDefender && !bout.isTaking && openCards(plays).length > 0;
   const beat = beatOption(game, selected);
   const pass = passOption(game, selected);
   const attack = attackOption(game, selected);
@@ -151,7 +153,7 @@ export function Table({
     return () => setSuspicion({ seat: owner, card: card.id });
   };
   const onSeat = (other: Seat) =>
-    mayAccuse && bout?.players.includes(other)
+    mayAccuse && bout.players.includes(other)
       ? () => setSuspicion({ seat: other, card: null })
       : null;
 

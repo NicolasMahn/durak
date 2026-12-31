@@ -434,7 +434,7 @@ export class Room {
       this.#stopClock();
       return;
     }
-    const moment = [game?.round.number, bout.number, bout.plays.length, bout.isTaking].join('/');
+    const moment = [game.round.number, bout.number, bout.plays.length, bout.isTaking].join('/');
     const isNew = people.some((seat) => !this.#clock?.people.includes(seat));
     if (this.#clock?.moment === moment && !isNew) return;
     this.#stopClock();
