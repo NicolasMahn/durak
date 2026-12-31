@@ -41,8 +41,6 @@ export default tseslint.config(
       '@typescript-eslint/restrict-template-expressions': ['error', { allowNumber: true }],
     },
   },
-  // Playwright hands over a fixture with a function called `use`, which is no hook.
-  { files: ['tests/**'], rules: { 'react-hooks/rules-of-hooks': 'off' } },
   { files: ['**/*.{js,mjs}'], extends: [tseslint.configs.disableTypeChecked] },
   boundary(['src/game/**'], ['**/server/**', '**/web/**', '**/shared/**', 'node:*', 'react']),
   boundary(['src/shared/**'], ['**/server/**', '**/web/**', 'node:*', 'react', 'zod']),

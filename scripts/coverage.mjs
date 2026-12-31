@@ -47,7 +47,7 @@ const report = new CoverageReport({
   outputDir: directory,
   clean: false,
   logging: 'error',
-  reports: ['lcovonly'],
+  reports: ['lcovonly', 'codecov'],
   entryFilter: ({ url }) => /\/coverage\/unit\/tests\/|\/dist\/server\.mjs|\/assets\//.test(url),
   sourceFilter: (path) =>
     /(^|\/)src\/.*\.tsx?$/.test(path) && !/\/tests\/|node_modules\//.test(path),
@@ -63,7 +63,24 @@ if (kind === 'browsers') {
 }
 await report.generate();
 
-// Only whole lines count. Branches would mostly report fallbacks like `?? []`, which the compiler
-// asks for and which never happen.
+// codecov.json knows every line, but calls one reached when only a callback on it never ran.
+// lcov.info knows the callbacks, but not the lines of JSX that never showed. So a line counts as
+// reached when neither calls it missed. Branches are left out: they would mostly report fallbacks
+// like `?? []`, which the compiler asks for and which never happen.
 const lcov = join(directory, 'lcov.info');
-writeFileSync(lcov, readFileSync(lcov, 'utf8').replace(/^BR(DA|F|H):.*\n/gm, ''));
+const missed = new Set();
+let file = '';
+for (const line of readFileSync(lcov, 'utf8').split('\n')) {
+  if (line.startsWith('SF:')) file = line.slice(3);
+  const [, number] = /^DA:(\d+),0$/.exec(line) ?? [];
+  if (number) missed.add(`${file}:${number}`);
+}
+const { coverage } = JSON.parse(readFileSync(join(directory, 'codecov.json'), 'utf8'));
+const records = Object.entries(coverage).map(([path, lines]) => [
+  `SF:${path}`,
+  ...Object.entries(lines).map(
+    ([number, hits]) => `DA:${number},${hits === 0 || missed.has(`${path}:${number}`) ? 0 : 1}`,
+  ),
+  'end_of_record\n',
+]);
+writeFileSync(lcov, records.map((record) => record.join('\n')).join(''));

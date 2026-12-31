@@ -8,13 +8,30 @@ const directory = process.env.COVERAGE;
 /** Records which code the page runs, until it is closed. Only Chromium can tell. */
 async function measure(page: Page): Promise<void> {
   if (!directory) return;
-  await page.coverage.startJSCoverage({ resetOnNavigation: false });
-  const close = page.close.bind(page);
-  page.close = async (options) => {
+  const start = () => page.coverage.startJSCoverage();
+  const save = async () => {
     const result = await page.coverage.stopJSCoverage();
     mkdirSync(join(directory, 'pages'), { recursive: true });
     writeFileSync(join(directory, 'pages', `${randomUUID()}.json`), JSON.stringify(result));
-    await close(options);
+  };
+  await start();
+  // The browser forgets what a document ran as soon as the next one loads.
+  const goto = page.goto.bind(page);
+  page.goto = async (...args) => {
+    await save();
+    await start();
+    return goto(...args);
+  };
+  const reload = page.reload.bind(page);
+  page.reload = async (...args) => {
+    await save();
+    await start();
+    return reload(...args);
+  };
+  const close = page.close.bind(page);
+  page.close = async (...args) => {
+    await save();
+    await close(...args);
   };
 }
 
@@ -24,14 +41,14 @@ interface Fixtures {
 }
 
 export const test = base.extend<Fixtures>({
-  page: async ({ page }, use) => {
+  page: async ({ page }, provide) => {
     await measure(page);
-    await use(page);
+    await provide(page);
     if (!page.isClosed()) await page.close();
   },
-  openFriend: async ({ browser, viewport, userAgent, hasTouch, isMobile }, use) => {
+  openFriend: async ({ browser, viewport, userAgent, hasTouch, isMobile }, provide) => {
     const friends: Page[] = [];
-    await use(async () => {
+    await provide(async () => {
       const context = await browser.newContext({ viewport, userAgent, hasTouch, isMobile });
       const friend = await context.newPage();
       await measure(friend);

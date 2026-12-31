@@ -57,6 +57,7 @@ interface Suspect {
 
 const NOTHING: ReadonlySet<number> = new Set();
 
+// eslint-disable-next-line complexity
 export function Table({
   room,
   game,

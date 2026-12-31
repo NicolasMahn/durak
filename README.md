@@ -54,6 +54,6 @@ npm run coverage browsers
 uvx diff-cover coverage/*/lcov.info --compare-branch origin/main
 ```
 
-ESLint also refuses functions with more than 20 branches. `eslint-suppressions.json` lists the three that were there before. After splitting one, run `npx eslint . --prune-suppressions`.
+ESLint also refuses functions with more than 20 branches. Three were there before and carry an exception.
 
 Every merge to `main` goes live once its checks have passed. `gh workflow run CI --ref <branch>` puts a branch live to try it there, until the next merge. The game shares the web server with other sites and costs nothing extra. Its address is `web-server/caddy/sites/durak.caddy` in the [devops](https://github.com/NicolasMahn/devops) repository, which owns that server's Caddy.
